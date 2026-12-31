@@ -1,0 +1,3402 @@
+[
+  {
+    "id": "cyberpunk-sports-car",
+    "title": "Cyberpunk Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/cyberpunk_sports_car.glb",
+    "glbBytes": 1289540,
+    "triangles": 19258,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8983,
+      0.4891,
+      1.9041
+    ]
+  },
+  {
+    "id": "futuristic-concept-car",
+    "title": "Futuristic Concept Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/futuristic_concept_car.glb",
+    "glbBytes": 1454312,
+    "triangles": 19708,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8411,
+      0.9684,
+      1.8904
+    ]
+  },
+  {
+    "id": "electric-hypercar",
+    "title": "Electric Hypercar",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/electric_hypercar.glb",
+    "glbBytes": 1530680,
+    "triangles": 19330,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8734,
+      0.4797,
+      1.9036
+    ]
+  },
+  {
+    "id": "futuristic-electric-pickup",
+    "title": "Futuristic Electric Pickup",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/futuristic_electric_pickup.glb",
+    "glbBytes": 1448008,
+    "triangles": 19618,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8001,
+      0.6524,
+      1.8956
+    ]
+  },
+  {
+    "id": "electric-coupe",
+    "title": "Electric Coupe",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/electric_coupe.glb",
+    "glbBytes": 1653912,
+    "triangles": 19790,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8969,
+      0.5564,
+      1.8992
+    ]
+  },
+  {
+    "id": "black-electric-suv",
+    "title": "Black Electric SUV",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/black_electric_suv.glb",
+    "glbBytes": 1402032,
+    "triangles": 19152,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8198,
+      0.6586,
+      1.8974
+    ]
+  },
+  {
+    "id": "sci-fi-hover-car",
+    "title": "Sci-Fi Hover Car",
+    "category": "sci-fi",
+    "style": "stylized",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_hover_car.glb",
+    "glbBytes": 1412576,
+    "triangles": 19182,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.0423,
+      0.631,
+      1.8959
+    ]
+  },
+  {
+    "id": "sci-fi-hover-drone",
+    "title": "Sci-Fi Hover Drone",
+    "category": "sci-fi",
+    "style": "stylized",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_hover_drone.glb",
+    "glbBytes": 1344944,
+    "triangles": 18758,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8974,
+      1.3469,
+      1.3591
+    ]
+  },
+  {
+    "id": "travelers-palm-tree",
+    "title": "Travelers Palm Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/travelers_palm_tree.glb",
+    "glbBytes": 1560256,
+    "triangles": 19256,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8248,
+      1.8841,
+      1.5501
+    ]
+  },
+  {
+    "id": "potted-rubber-plant",
+    "title": "Potted Rubber Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_rubber_plant.glb",
+    "glbBytes": 1366440,
+    "triangles": 19392,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.6241,
+      1.8933,
+      0.7377
+    ]
+  },
+  {
+    "id": "concrete-cube-planter",
+    "title": "Concrete Cube Planter",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/concrete_cube_planter.glb",
+    "glbBytes": 892652,
+    "triangles": 18626,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8801,
+      1.8771,
+      1.8783
+    ]
+  },
+  {
+    "id": "white-modern-sofa",
+    "title": "White Modern Sofa",
+    "category": "furniture",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/white_modern_sofa.glb",
+    "glbBytes": 1443284,
+    "triangles": 19454,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9182,
+      0.7118,
+      0.8572
+    ]
+  },
+  {
+    "id": "man-in-business-suit",
+    "title": "Man in Business Suit",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/man_in_business_suit.glb",
+    "glbBytes": 1198004,
+    "triangles": 19082,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.628,
+      1.907,
+      0.3855
+    ]
+  },
+  {
+    "id": "woman-in-leather-jacket",
+    "title": "Woman in Leather Jacket",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/woman_in_leather_jacket.glb",
+    "glbBytes": 1248524,
+    "triangles": 18674,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.5765,
+      1.9044,
+      0.4304
+    ]
+  },
+  {
+    "id": "red-electric-suv",
+    "title": "Red Electric SUV",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/red_electric_suv.glb",
+    "glbBytes": 1454360,
+    "triangles": 19650,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.3018,
+      0.8784,
+      1.894
+    ]
+  },
+  {
+    "id": "orange-sports-car",
+    "title": "Orange Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/orange_sports_car.glb",
+    "glbBytes": 1493632,
+    "triangles": 19682,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.2156,
+      0.6318,
+      1.8919
+    ]
+  },
+  {
+    "id": "futuristic-police-car",
+    "title": "Futuristic Police Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/futuristic_police_car.glb",
+    "glbBytes": 1548180,
+    "triangles": 19082,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9312,
+      0.5861,
+      1.8946
+    ]
+  },
+  {
+    "id": "white-electric-car",
+    "title": "White Electric Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/white_electric_car.glb",
+    "glbBytes": 1556488,
+    "triangles": 18812,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8088,
+      0.5727,
+      1.8924
+    ]
+  },
+  {
+    "id": "copper-coupe-car",
+    "title": "Copper Coupe Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/copper_coupe_car.glb",
+    "glbBytes": 1648108,
+    "triangles": 19720,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8799,
+      0.5598,
+      1.8989
+    ]
+  },
+  {
+    "id": "orange-coupe-car",
+    "title": "Orange Coupe Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/orange_coupe_car.glb",
+    "glbBytes": 1653860,
+    "triangles": 18362,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8899,
+      0.5544,
+      1.9028
+    ]
+  },
+  {
+    "id": "blue-electric-suv",
+    "title": "Blue Electric SUV",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/blue_electric_suv.glb",
+    "glbBytes": 1687880,
+    "triangles": 19692,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.915,
+      0.7365,
+      1.8955
+    ]
+  },
+  {
+    "id": "silver-electric-suv",
+    "title": "Silver Electric SUV",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/silver_electric_suv.glb",
+    "glbBytes": 1689860,
+    "triangles": 19860,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.7864,
+      0.683,
+      1.9025
+    ]
+  },
+  {
+    "id": "1950s-european-sports-car",
+    "title": "1950s European Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/1950s_european_sports_car.glb",
+    "glbBytes": 1714740,
+    "triangles": 19822,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.7901,
+      0.5582,
+      1.8964
+    ]
+  },
+  {
+    "id": "green-electric-suv",
+    "title": "Green Electric SUV",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/green_electric_suv.glb",
+    "glbBytes": 1714792,
+    "triangles": 18912,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.95,
+      0.7243,
+      1.8974
+    ]
+  },
+  {
+    "id": "burgundy-coupe-car",
+    "title": "Burgundy Coupe Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/burgundy_coupe_car.glb",
+    "glbBytes": 1715228,
+    "triangles": 19850,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8764,
+      0.5538,
+      1.8994
+    ]
+  },
+  {
+    "id": "1960s-italian-sports-car",
+    "title": "1960s Italian Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/1960s_italian_sports_car.glb",
+    "glbBytes": 1719008,
+    "triangles": 19864,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.7772,
+      0.5828,
+      1.8864
+    ]
+  },
+  {
+    "id": "1970s-personal-luxury-coupe",
+    "title": "1970s Personal Luxury Coupe",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/1970s_personal_luxury_coupe.glb",
+    "glbBytes": 1723300,
+    "triangles": 19176,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.6869,
+      0.5012,
+      1.9054
+    ]
+  },
+  {
+    "id": "yellow-sports-car",
+    "title": "Yellow Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/yellow_sports_car.glb",
+    "glbBytes": 1726764,
+    "triangles": 18376,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9413,
+      0.5156,
+      1.8881
+    ]
+  },
+  {
+    "id": "red-coupe-suv",
+    "title": "Red Coupe SUV",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/red_coupe_suv.glb",
+    "glbBytes": 1728532,
+    "triangles": 19836,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8487,
+      0.6292,
+      1.9009
+    ]
+  },
+  {
+    "id": "car-supercharger",
+    "title": "Car Supercharger",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/car_supercharger.glb",
+    "glbBytes": 1729348,
+    "triangles": 19588,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.0305,
+      1.7112,
+      1.9092
+    ]
+  },
+  {
+    "id": "green-sports-car",
+    "title": "Green Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/green_sports_car.glb",
+    "glbBytes": 1736756,
+    "triangles": 18692,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9034,
+      0.5188,
+      1.8945
+    ]
+  },
+  {
+    "id": "white-sports-car",
+    "title": "White Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/white_sports_car.glb",
+    "glbBytes": 1737412,
+    "triangles": 19986,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9189,
+      0.5456,
+      1.8996
+    ]
+  },
+  {
+    "id": "futuristic-flying-car",
+    "title": "Futuristic Flying Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/futuristic_flying_car.glb",
+    "glbBytes": 1754736,
+    "triangles": 19668,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8903,
+      0.5346,
+      1.6252
+    ]
+  },
+  {
+    "id": "widebody-supercar",
+    "title": "Widebody Supercar",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/widebody_supercar.glb",
+    "glbBytes": 1760816,
+    "triangles": 18608,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.1844,
+      0.5652,
+      1.9054
+    ]
+  },
+  {
+    "id": "white-electric-suv",
+    "title": "White Electric SUV",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/white_electric_suv.glb",
+    "glbBytes": 1764816,
+    "triangles": 19676,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8757,
+      0.7123,
+      1.9006
+    ]
+  },
+  {
+    "id": "1990s-supercar",
+    "title": "1990s Supercar",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/1990s_supercar.glb",
+    "glbBytes": 1770180,
+    "triangles": 19984,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8615,
+      0.5585,
+      1.9019
+    ]
+  },
+  {
+    "id": "gray-sports-car",
+    "title": "Gray Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/gray_sports_car.glb",
+    "glbBytes": 1772904,
+    "triangles": 19202,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9,
+      0.527,
+      1.9011
+    ]
+  },
+  {
+    "id": "1980s-wedge-sports-car",
+    "title": "1980s Wedge Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/1980s_wedge_sports_car.glb",
+    "glbBytes": 1791092,
+    "triangles": 19976,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9254,
+      0.5341,
+      1.8944
+    ]
+  },
+  {
+    "id": "black-coupe-suv",
+    "title": "Black Coupe SUV",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/black_coupe_suv.glb",
+    "glbBytes": 1805916,
+    "triangles": 19318,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8411,
+      0.6373,
+      1.9052
+    ]
+  },
+  {
+    "id": "supercar",
+    "title": "Supercar",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/supercar.glb",
+    "glbBytes": 1817236,
+    "triangles": 18666,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8745,
+      0.4681,
+      1.8832
+    ]
+  },
+  {
+    "id": "blue-sports-car",
+    "title": "Blue Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/blue_sports_car.glb",
+    "glbBytes": 1820884,
+    "triangles": 19092,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.1439,
+      0.5663,
+      1.9014
+    ]
+  },
+  {
+    "id": "modern-muscle-car",
+    "title": "Modern Muscle Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_muscle_car.glb",
+    "glbBytes": 1834184,
+    "triangles": 19644,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.89,
+      0.5786,
+      1.9008
+    ]
+  },
+  {
+    "id": "purple-coupe-car",
+    "title": "Purple Coupe Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/purple_coupe_car.glb",
+    "glbBytes": 1839144,
+    "triangles": 19784,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8854,
+      0.5439,
+      1.894
+    ]
+  },
+  {
+    "id": "red-sports-car",
+    "title": "Red Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/red_sports_car.glb",
+    "glbBytes": 1853660,
+    "triangles": 19408,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8932,
+      0.5373,
+      1.9006
+    ]
+  },
+  {
+    "id": "electric-taxi-car",
+    "title": "Electric Taxi Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/electric_taxi_car.glb",
+    "glbBytes": 1871056,
+    "triangles": 18984,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9495,
+      0.7515,
+      1.9019
+    ]
+  },
+  {
+    "id": "jdm-tuner-sports-car",
+    "title": "JDM Tuner Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/jdm_tuner_sports_car.glb",
+    "glbBytes": 1873868,
+    "triangles": 19656,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8328,
+      0.5654,
+      1.898
+    ]
+  },
+  {
+    "id": "realistic-modern-car",
+    "title": "Realistic Modern Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/realistic_modern_car.glb",
+    "glbBytes": 1881256,
+    "triangles": 19326,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8442,
+      0.6144,
+      1.8973
+    ]
+  },
+  {
+    "id": "black-sports-car",
+    "title": "Black Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/black_sports_car.glb",
+    "glbBytes": 1894204,
+    "triangles": 19556,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9052,
+      0.5395,
+      1.8881
+    ]
+  },
+  {
+    "id": "1950s-luxury-coupe",
+    "title": "1950s Luxury Coupe",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/1950s_luxury_coupe.glb",
+    "glbBytes": 1896392,
+    "triangles": 19542,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.7026,
+      0.5145,
+      1.8908
+    ]
+  },
+  {
+    "id": "purple-sports-car",
+    "title": "Purple Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/purple_sports_car.glb",
+    "glbBytes": 1904436,
+    "triangles": 18716,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8876,
+      0.5375,
+      1.8997
+    ]
+  },
+  {
+    "id": "black-luxury-car",
+    "title": "Black Luxury Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/black_luxury_car.glb",
+    "glbBytes": 1904440,
+    "triangles": 19556,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.7928,
+      0.5533,
+      1.9045
+    ]
+  },
+  {
+    "id": "white-coupe-suv",
+    "title": "White Coupe SUV",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/white_coupe_suv.glb",
+    "glbBytes": 1921000,
+    "triangles": 19888,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8454,
+      0.6329,
+      1.8947
+    ]
+  },
+  {
+    "id": "gold-sports-car",
+    "title": "Gold Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/gold_sports_car.glb",
+    "glbBytes": 1929232,
+    "triangles": 19974,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9102,
+      0.5388,
+      1.9007
+    ]
+  },
+  {
+    "id": "gt-race-car",
+    "title": "GT Race Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/gt_race_car.glb",
+    "glbBytes": 1940860,
+    "triangles": 18848,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8661,
+      0.5321,
+      1.8805
+    ]
+  },
+  {
+    "id": "luxury-coupe",
+    "title": "Luxury Coupe",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/luxury_coupe.glb",
+    "glbBytes": 1947396,
+    "triangles": 19348,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.7898,
+      0.5596,
+      1.8986
+    ]
+  },
+  {
+    "id": "electric-cargo-tricycle",
+    "title": "Electric Cargo Tricycle",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/electric_cargo_tricycle.glb",
+    "glbBytes": 1968032,
+    "triangles": 19794,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.1871,
+      1.5918,
+      1.8936
+    ]
+  },
+  {
+    "id": "gullwing-door-supercar",
+    "title": "Gullwing Door Supercar",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/gullwing_door_supercar.glb",
+    "glbBytes": 1990252,
+    "triangles": 19706,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.2656,
+      0.9802,
+      1.909
+    ]
+  },
+  {
+    "id": "silver-sports-car",
+    "title": "Silver Sports Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/silver_sports_car.glb",
+    "glbBytes": 2050884,
+    "triangles": 19286,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8925,
+      0.5158,
+      1.8996
+    ]
+  },
+  {
+    "id": "antique-electric-car",
+    "title": "Antique Electric Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/antique_electric_car.glb",
+    "glbBytes": 2083652,
+    "triangles": 19852,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.1045,
+      1.6956,
+      1.8965
+    ]
+  },
+  {
+    "id": "supercar-with-scissor-doors",
+    "title": "Supercar With Scissor Doors",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/supercar_with_scissor_doors.glb",
+    "glbBytes": 2095152,
+    "triangles": 19556,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.1387,
+      0.856,
+      1.8996
+    ]
+  },
+  {
+    "id": "silver-luxury-suv",
+    "title": "Silver Luxury SUV",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/silver_luxury_suv.glb",
+    "glbBytes": 2111496,
+    "triangles": 18684,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9123,
+      0.7588,
+      1.8968
+    ]
+  },
+  {
+    "id": "track-only-hypercar",
+    "title": "Track-Only Hypercar",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/track_only_hypercar.glb",
+    "glbBytes": 2140176,
+    "triangles": 19092,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8444,
+      0.4692,
+      1.8924
+    ]
+  },
+  {
+    "id": "white-luxury-suv",
+    "title": "White Luxury SUV",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/white_luxury_suv.glb",
+    "glbBytes": 2182536,
+    "triangles": 19608,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8519,
+      0.7451,
+      1.9001
+    ]
+  },
+  {
+    "id": "1920s-roadster-car",
+    "title": "1920s Roadster Car",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/1920s_roadster_car.glb",
+    "glbBytes": 2207284,
+    "triangles": 19504,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.7925,
+      0.6903,
+      1.9005
+    ]
+  },
+  {
+    "id": "electric-car-chassis",
+    "title": "Electric Car Chassis",
+    "category": "cars",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/electric_car_chassis.glb",
+    "glbBytes": 2235068,
+    "triangles": 18808,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.2979,
+      0.4214,
+      1.9146
+    ]
+  },
+  {
+    "id": "low-poly-cyberpunk-car",
+    "title": "Low Poly Cyberpunk Car",
+    "category": "cars",
+    "style": "low-poly",
+    "glbUrl": "",
+    "bundledPath": "models/low_poly_cyberpunk_car.glb",
+    "glbBytes": 1219804,
+    "triangles": 19556,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8312,
+      0.5403,
+      1.9015
+    ]
+  },
+  {
+    "id": "retro-futuristic-hover-car",
+    "title": "Retro Futuristic Hover Car",
+    "category": "cars",
+    "style": "stylized",
+    "glbUrl": "",
+    "bundledPath": "models/retro_futuristic_hover_car.glb",
+    "glbBytes": 1402548,
+    "triangles": 18944,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8059,
+      0.5795,
+      1.9097
+    ]
+  },
+  {
+    "id": "low-poly-electric-car",
+    "title": "Low Poly Electric Car",
+    "category": "cars",
+    "style": "low-poly",
+    "glbUrl": "",
+    "bundledPath": "models/low_poly_electric_car.glb",
+    "glbBytes": 1436392,
+    "triangles": 19650,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.048,
+      0.7885,
+      1.8997
+    ]
+  },
+  {
+    "id": "cartoon-sports-car",
+    "title": "Cartoon Sports Car",
+    "category": "cars",
+    "style": "stylized",
+    "glbUrl": "",
+    "bundledPath": "models/cartoon_sports_car.glb",
+    "glbBytes": 1480336,
+    "triangles": 19574,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.0446,
+      0.774,
+      1.8983
+    ]
+  },
+  {
+    "id": "low-poly-sports-car",
+    "title": "Low Poly Sports Car",
+    "category": "cars",
+    "style": "low-poly",
+    "glbUrl": "",
+    "bundledPath": "models/low_poly_sports_car.glb",
+    "glbBytes": 1501348,
+    "triangles": 18662,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.1916,
+      0.8248,
+      1.901
+    ]
+  },
+  {
+    "id": "low-poly-supercar",
+    "title": "Low Poly Supercar",
+    "category": "cars",
+    "style": "low-poly",
+    "glbUrl": "",
+    "bundledPath": "models/low_poly_supercar.glb",
+    "glbBytes": 1504792,
+    "triangles": 19314,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.977,
+      0.494,
+      1.8932
+    ]
+  },
+  {
+    "id": "low-poly-red-sports-car",
+    "title": "Low Poly Red Sports Car",
+    "category": "cars",
+    "style": "low-poly",
+    "glbUrl": "",
+    "bundledPath": "models/low_poly_red_sports_car.glb",
+    "glbBytes": 1531296,
+    "triangles": 19906,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9568,
+      0.5159,
+      1.8907
+    ]
+  },
+  {
+    "id": "low-poly-black-sports-car",
+    "title": "Low Poly Black Sports Car",
+    "category": "cars",
+    "style": "low-poly",
+    "glbUrl": "",
+    "bundledPath": "models/low_poly_black_sports_car.glb",
+    "glbBytes": 1555328,
+    "triangles": 19596,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9086,
+      0.5166,
+      1.8967
+    ]
+  },
+  {
+    "id": "sci-fi-portal-gate",
+    "title": "Sci-Fi Portal Gate",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_portal_gate.glb",
+    "glbBytes": 2071708,
+    "triangles": 19514,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9195,
+      1.8159,
+      1.9015
+    ]
+  },
+  {
+    "id": "cute-cartoon-robot",
+    "title": "Cute Cartoon Robot",
+    "category": "sci-fi",
+    "style": "stylized",
+    "glbUrl": "",
+    "bundledPath": "models/cute_cartoon_robot.glb",
+    "glbBytes": 1668304,
+    "triangles": 19022,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8907,
+      1.8976,
+      0.9278
+    ]
+  },
+  {
+    "id": "low-poly-cartoon-spaceship",
+    "title": "Low Poly Cartoon Spaceship",
+    "category": "sci-fi",
+    "style": "low-poly",
+    "glbUrl": "",
+    "bundledPath": "models/low_poly_cartoon_spaceship.glb",
+    "glbBytes": 1728788,
+    "triangles": 19300,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9063,
+      1.184,
+      1.3167
+    ]
+  },
+  {
+    "id": "spaceship-cockpit-interior",
+    "title": "Spaceship Cockpit Interior",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/spaceship_cockpit_interior.glb",
+    "glbBytes": 1535344,
+    "triangles": 18960,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8376,
+      1.6937,
+      1.899
+    ]
+  },
+  {
+    "id": "white-humanoid-robot",
+    "title": "White Humanoid Robot",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/white_humanoid_robot.glb",
+    "glbBytes": 1633824,
+    "triangles": 19888,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.904,
+      1.9082,
+      0.3645
+    ]
+  },
+  {
+    "id": "sci-fi-hologram-projector",
+    "title": "Sci-Fi Hologram Projector",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_hologram_projector.glb",
+    "glbBytes": 1729812,
+    "triangles": 18904,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8999,
+      0.7753,
+      1.9043
+    ]
+  },
+  {
+    "id": "sci-fi-hover-tank",
+    "title": "Sci-Fi Hover Tank",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_hover_tank.glb",
+    "glbBytes": 1767404,
+    "triangles": 19888,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8633,
+      1.227,
+      1.9006
+    ]
+  },
+  {
+    "id": "sci-fi-hover-bike",
+    "title": "Sci-Fi Hover Bike",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_hover_bike.glb",
+    "glbBytes": 1771920,
+    "triangles": 19556,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.3994,
+      1.0801,
+      1.9022
+    ]
+  },
+  {
+    "id": "sci-fi-cryo-pod",
+    "title": "Sci-Fi Cryo Pod",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_cryo_pod.glb",
+    "glbBytes": 1809920,
+    "triangles": 19962,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.1249,
+      1.89,
+      0.8807
+    ]
+  },
+  {
+    "id": "sci-fi-cargo-crate",
+    "title": "Sci-Fi Cargo Crate",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_cargo_crate.glb",
+    "glbBytes": 2141308,
+    "triangles": 19016,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.91,
+      1.2153,
+      1.0914
+    ]
+  },
+  {
+    "id": "crashed-spaceship",
+    "title": "Crashed Spaceship",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/crashed_spaceship.glb",
+    "glbBytes": 2490904,
+    "triangles": 19160,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.78,
+      0.6431,
+      1.8741
+    ]
+  },
+  {
+    "id": "sci-fi-robotic-arm",
+    "title": "Sci-Fi Robotic Arm",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_robotic_arm.glb",
+    "glbBytes": 2506820,
+    "triangles": 18888,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9063,
+      1.8949,
+      1.3719
+    ]
+  },
+  {
+    "id": "space-battleship",
+    "title": "Space Battleship",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/space_battleship.glb",
+    "glbBytes": 2676088,
+    "triangles": 19852,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.6305,
+      0.7726,
+      1.9108
+    ]
+  },
+  {
+    "id": "bipedal-mech-robot",
+    "title": "Bipedal Mech Robot",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/bipedal_mech_robot.glb",
+    "glbBytes": 2766552,
+    "triangles": 18924,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.7235,
+      1.8123,
+      1.6145
+    ]
+  },
+  {
+    "id": "sci-fi-cargo-loader-mech",
+    "title": "Sci-Fi Cargo Loader Mech",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_cargo_loader_mech.glb",
+    "glbBytes": 3155368,
+    "triangles": 18830,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8979,
+      1.7191,
+      0.9409
+    ]
+  },
+  {
+    "id": "sci-fi-escape-pod",
+    "title": "Sci-Fi Escape Pod",
+    "category": "sci-fi",
+    "style": "stylized",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_escape_pod.glb",
+    "glbBytes": 2360884,
+    "triangles": 19792,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.3579,
+      1.9002,
+      1.4752
+    ]
+  },
+  {
+    "id": "artificial-intelligence-brain",
+    "title": "Artificial Intelligence Brain",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/artificial_intelligence_brain.glb",
+    "glbBytes": 1260452,
+    "triangles": 19338,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.6505,
+      1.7316,
+      1.8939
+    ]
+  },
+  {
+    "id": "sci-fi-space-helmet",
+    "title": "Sci-Fi Space Helmet",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_space_helmet.glb",
+    "glbBytes": 1415124,
+    "triangles": 19178,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.4561,
+      1.9025,
+      1.5861
+    ]
+  },
+  {
+    "id": "sci-fi-pilot-seat",
+    "title": "Sci-Fi Pilot Seat",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_pilot_seat.glb",
+    "glbBytes": 1492912,
+    "triangles": 19044,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.2124,
+      1.9017,
+      1.1
+    ]
+  },
+  {
+    "id": "sci-fi-storage-locker",
+    "title": "Sci-Fi Storage Locker",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_storage_locker.glb",
+    "glbBytes": 1539684,
+    "triangles": 19498,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.876,
+      1.9069,
+      0.9002
+    ]
+  },
+  {
+    "id": "astronaut-space-suit",
+    "title": "Astronaut Space Suit",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/astronaut_space_suit.glb",
+    "glbBytes": 1604992,
+    "triangles": 19584,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9217,
+      1.8969,
+      0.5864
+    ]
+  },
+  {
+    "id": "sci-fi-energy-blaster-pistol",
+    "title": "Sci-Fi Energy Blaster Pistol",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_energy_blaster_pistol.glb",
+    "glbBytes": 1678488,
+    "triangles": 19958,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.424,
+      1.2893,
+      1.9191
+    ]
+  },
+  {
+    "id": "sci-fi-command-table",
+    "title": "Sci-Fi Command Table",
+    "category": "sci-fi",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sci_fi_command_table.glb",
+    "glbBytes": 1701536,
+    "triangles": 19404,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8981,
+      1.21,
+      1.8947
+    ]
+  },
+  {
+    "id": "woman-in-business-suit",
+    "title": "Woman in Business Suit",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/woman_in_business_suit.glb",
+    "glbBytes": 1761308,
+    "triangles": 19522,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.5787,
+      1.9061,
+      0.3896
+    ]
+  },
+  {
+    "id": "anime-woman-in-business-suit",
+    "title": "Anime Woman in Business Suit",
+    "category": "characters",
+    "style": "stylized",
+    "glbUrl": "",
+    "bundledPath": "models/anime_woman_in_business_suit.glb",
+    "glbBytes": 1234564,
+    "triangles": 19384,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.5955,
+      1.898,
+      0.5552
+    ]
+  },
+  {
+    "id": "indian-businessman-in-suit",
+    "title": "Indian Businessman in Suit",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/indian_businessman_in_suit.glb",
+    "glbBytes": 1179124,
+    "triangles": 19514,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.5322,
+      1.9143,
+      0.3937
+    ]
+  },
+  {
+    "id": "woman-in-jumpsuit",
+    "title": "Woman in Jumpsuit",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/woman_in_jumpsuit.glb",
+    "glbBytes": 1192808,
+    "triangles": 19594,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.5738,
+      1.9031,
+      0.3429
+    ]
+  },
+  {
+    "id": "woman-in-tracksuit",
+    "title": "Woman in Tracksuit",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/woman_in_tracksuit.glb",
+    "glbBytes": 1203148,
+    "triangles": 19166,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.5789,
+      1.9036,
+      0.4036
+    ]
+  },
+  {
+    "id": "businesswoman-character",
+    "title": "Businesswoman Character",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/businesswoman_character.glb",
+    "glbBytes": 1361328,
+    "triangles": 19368,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.612,
+      1.9032,
+      0.3932
+    ]
+  },
+  {
+    "id": "woman-in-puffer-jacket",
+    "title": "Woman in Puffer Jacket",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/woman_in_puffer_jacket.glb",
+    "glbBytes": 1779332,
+    "triangles": 19936,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.6373,
+      1.8931,
+      0.3975
+    ]
+  },
+  {
+    "id": "cyberpunk-woman-character",
+    "title": "Cyberpunk Woman Character",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/cyberpunk_woman_character.glb",
+    "glbBytes": 1815336,
+    "triangles": 19596,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.6202,
+      1.9087,
+      0.3245
+    ]
+  },
+  {
+    "id": "cartoon-businesswoman-character",
+    "title": "Cartoon Businesswoman Character",
+    "category": "characters",
+    "style": "stylized",
+    "glbUrl": "",
+    "bundledPath": "models/cartoon_businesswoman_character.glb",
+    "glbBytes": 1221972,
+    "triangles": 19602,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8111,
+      1.8935,
+      0.7068
+    ]
+  },
+  {
+    "id": "anime-man-in-business-suit",
+    "title": "Anime Man in Business Suit",
+    "category": "characters",
+    "style": "stylized",
+    "glbUrl": "",
+    "bundledPath": "models/anime_man_in_business_suit.glb",
+    "glbBytes": 1358860,
+    "triangles": 18892,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.6624,
+      1.9043,
+      0.4248
+    ]
+  },
+  {
+    "id": "woman-head-in-hijab",
+    "title": "Woman Head in Hijab",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/woman_head_in_hijab.glb",
+    "glbBytes": 1043900,
+    "triangles": 18732,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.6035,
+      1.9022,
+      1.1315
+    ]
+  },
+  {
+    "id": "man-in-black-suit",
+    "title": "Man in Black Suit",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/man_in_black_suit.glb",
+    "glbBytes": 1121864,
+    "triangles": 19798,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.6074,
+      1.913,
+      0.4105
+    ]
+  },
+  {
+    "id": "woman-with-arms-crossed",
+    "title": "Woman with Arms Crossed",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/woman_with_arms_crossed.glb",
+    "glbBytes": 1160464,
+    "triangles": 19490,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.5166,
+      1.901,
+      0.3819
+    ]
+  },
+  {
+    "id": "realistic-middle-aged-woman",
+    "title": "Realistic Middle Aged Woman",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/realistic_middle_aged_woman.glb",
+    "glbBytes": 1166720,
+    "triangles": 18808,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.616,
+      1.8976,
+      0.3397
+    ]
+  },
+  {
+    "id": "japanese-businessman",
+    "title": "Japanese Businessman",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/japanese_businessman.glb",
+    "glbBytes": 1188548,
+    "triangles": 19484,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.6296,
+      1.8993,
+      0.4061
+    ]
+  },
+  {
+    "id": "woman-stretching",
+    "title": "Woman Stretching",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/woman_stretching.glb",
+    "glbBytes": 1222024,
+    "triangles": 18562,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.4513,
+      1.8833,
+      0.3958
+    ]
+  },
+  {
+    "id": "arab-woman-in-abaya",
+    "title": "Arab Woman in Abaya",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/arab_woman_in_abaya.glb",
+    "glbBytes": 1234704,
+    "triangles": 19650,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.7129,
+      1.9059,
+      0.4096
+    ]
+  },
+  {
+    "id": "realistic-plus-size-woman",
+    "title": "Realistic Plus Size Woman",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/realistic_plus_size_woman.glb",
+    "glbBytes": 1250400,
+    "triangles": 19364,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8698,
+      1.9145,
+      0.4601
+    ]
+  },
+  {
+    "id": "woman-celebrating-victory",
+    "title": "Woman Celebrating Victory",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/woman_celebrating_victory.glb",
+    "glbBytes": 1250432,
+    "triangles": 19162,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.7044,
+      1.9016,
+      0.324
+    ]
+  },
+  {
+    "id": "sad-woman-head",
+    "title": "Sad Woman Head",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sad_woman_head.glb",
+    "glbBytes": 1253360,
+    "triangles": 19854,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9122,
+      1.8289,
+      1.3596
+    ]
+  },
+  {
+    "id": "chinese-man-in-tang-suit",
+    "title": "Chinese Man in Tang Suit",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/chinese_man_in_tang_suit.glb",
+    "glbBytes": 1256736,
+    "triangles": 19526,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.6716,
+      1.9088,
+      0.4003
+    ]
+  },
+  {
+    "id": "yoga-instructor-woman",
+    "title": "Yoga Instructor Woman",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/yoga_instructor_woman.glb",
+    "glbBytes": 1257908,
+    "triangles": 18622,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.6363,
+      1.893,
+      0.359
+    ]
+  },
+  {
+    "id": "east-asian-woman-head",
+    "title": "East Asian Woman Head",
+    "category": "characters",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/east_asian_woman_head.glb",
+    "glbBytes": 1269216,
+    "triangles": 19266,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.1803,
+      1.8949,
+      1.239
+    ]
+  },
+  {
+    "id": "glass-skyscraper-tower",
+    "title": "Glass Skyscraper Tower",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/glass_skyscraper_tower.glb",
+    "glbBytes": 2577020,
+    "triangles": 19172,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.4749,
+      1.8906,
+      0.4805
+    ]
+  },
+  {
+    "id": "modern-minimalist-villa",
+    "title": "Modern Minimalist Villa",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_minimalist_villa.glb",
+    "glbBytes": 1475660,
+    "triangles": 19148,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9393,
+      0.7302,
+      1.1118
+    ]
+  },
+  {
+    "id": "modern-flat-roof-garage",
+    "title": "Modern Flat Roof Garage",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_flat_roof_garage.glb",
+    "glbBytes": 1506800,
+    "triangles": 19284,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9096,
+      0.9981,
+      1.1417
+    ]
+  },
+  {
+    "id": "modern-glass-house",
+    "title": "Modern Glass House",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_glass_house.glb",
+    "glbBytes": 1863260,
+    "triangles": 19102,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9099,
+      0.3839,
+      0.8215
+    ]
+  },
+  {
+    "id": "futuristic-skyscraper",
+    "title": "Futuristic Skyscraper",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/futuristic_skyscraper.glb",
+    "glbBytes": 2427508,
+    "triangles": 19086,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.1247,
+      1.8982,
+      0.977
+    ]
+  },
+  {
+    "id": "modern-office-skyscraper",
+    "title": "Modern Office Skyscraper",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_office_skyscraper.glb",
+    "glbBytes": 3288940,
+    "triangles": 19700,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.7564,
+      1.8975,
+      0.7661
+    ]
+  },
+  {
+    "id": "glass-balcony",
+    "title": "Glass Balcony",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/glass_balcony.glb",
+    "glbBytes": 1205836,
+    "triangles": 19674,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8943,
+      1.3356,
+      1.901
+    ]
+  },
+  {
+    "id": "modern-minimalist-mosque",
+    "title": "Modern Minimalist Mosque",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_minimalist_mosque.glb",
+    "glbBytes": 1283800,
+    "triangles": 18876,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9009,
+      1.523,
+      1.9191
+    ]
+  },
+  {
+    "id": "modern-multiplex-cinema",
+    "title": "Modern Multiplex Cinema",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_multiplex_cinema.glb",
+    "glbBytes": 1288648,
+    "triangles": 19994,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9006,
+      1.187,
+      1.4159
+    ]
+  },
+  {
+    "id": "car-dealership-showroom",
+    "title": "Car Dealership Showroom",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/car_dealership_showroom.glb",
+    "glbBytes": 1338832,
+    "triangles": 19474,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8941,
+      0.6612,
+      1.8795
+    ]
+  },
+  {
+    "id": "scandinavian-modern-house",
+    "title": "Scandinavian Modern House",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/scandinavian_modern_house.glb",
+    "glbBytes": 1430956,
+    "triangles": 19010,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.4218,
+      1.7762,
+      1.9048
+    ]
+  },
+  {
+    "id": "garage-door",
+    "title": "Garage Door",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/garage_door.glb",
+    "glbBytes": 1490736,
+    "triangles": 19900,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.903,
+      1.7033,
+      0.3422
+    ]
+  },
+  {
+    "id": "underground-parking-garage",
+    "title": "Underground Parking Garage",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/underground_parking_garage.glb",
+    "glbBytes": 1506776,
+    "triangles": 19648,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8764,
+      0.5717,
+      1.8846
+    ]
+  },
+  {
+    "id": "modern-two-story-house",
+    "title": "Modern Two-Story House",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_two_story_house.glb",
+    "glbBytes": 1514800,
+    "triangles": 18534,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8969,
+      1.028,
+      1.7312
+    ]
+  },
+  {
+    "id": "sliding-glass-door",
+    "title": "Sliding Glass Door",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sliding_glass_door.glb",
+    "glbBytes": 1526344,
+    "triangles": 18460,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8841,
+      1.7591,
+      0.1704
+    ]
+  },
+  {
+    "id": "pakistani-village-house",
+    "title": "Pakistani Village House",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/pakistani_village_house.glb",
+    "glbBytes": 1543844,
+    "triangles": 19790,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9158,
+      0.8976,
+      1.6028
+    ]
+  },
+  {
+    "id": "modern-japanese-house",
+    "title": "Modern Japanese House",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_japanese_house.glb",
+    "glbBytes": 1576000,
+    "triangles": 19944,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9099,
+      1.1979,
+      1.8597
+    ]
+  },
+  {
+    "id": "modern-house",
+    "title": "Modern House",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_house.glb",
+    "glbBytes": 1603776,
+    "triangles": 18862,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9233,
+      1.2366,
+      1.9318
+    ]
+  },
+  {
+    "id": "modern-wooden-house",
+    "title": "Modern Wooden House",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_wooden_house.glb",
+    "glbBytes": 1613728,
+    "triangles": 19736,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8916,
+      1.0905,
+      1.8563
+    ]
+  },
+  {
+    "id": "modern-police-station",
+    "title": "Modern Police Station",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_police_station.glb",
+    "glbBytes": 1686604,
+    "triangles": 18390,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8884,
+      1.4938,
+      1.6065
+    ]
+  },
+  {
+    "id": "modern-library-building",
+    "title": "Modern Library Building",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_library_building.glb",
+    "glbBytes": 1739268,
+    "triangles": 19494,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9169,
+      0.6124,
+      1.0657
+    ]
+  },
+  {
+    "id": "modern-house-exterior",
+    "title": "Modern House Exterior",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_house_exterior.glb",
+    "glbBytes": 1758184,
+    "triangles": 19910,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8973,
+      0.3978,
+      1.8332
+    ]
+  },
+  {
+    "id": "three-car-garage",
+    "title": "Three-Car Garage",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/three_car_garage.glb",
+    "glbBytes": 1785604,
+    "triangles": 19784,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8897,
+      1.1127,
+      1.6596
+    ]
+  },
+  {
+    "id": "auto-repair-garage",
+    "title": "Auto Repair Garage",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/auto_repair_garage.glb",
+    "glbBytes": 1790392,
+    "triangles": 19696,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9047,
+      0.9183,
+      1.9097
+    ]
+  },
+  {
+    "id": "mexican-village-house",
+    "title": "Mexican Village House",
+    "category": "buildings",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/mexican_village_house.glb",
+    "glbBytes": 1811284,
+    "triangles": 19422,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9136,
+      1.1097,
+      1.8375
+    ]
+  },
+  {
+    "id": "scots-pine-tree",
+    "title": "Scots Pine Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/scots_pine_tree.glb",
+    "glbBytes": 2178064,
+    "triangles": 19436,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9767,
+      1.9073,
+      0.9505
+    ]
+  },
+  {
+    "id": "tall-green-pine-tree",
+    "title": "Tall Green Pine Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/tall_green_pine_tree.glb",
+    "glbBytes": 2494876,
+    "triangles": 19762,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8752,
+      1.8937,
+      0.8711
+    ]
+  },
+  {
+    "id": "ponderosa-pine-tree",
+    "title": "Ponderosa Pine Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/ponderosa_pine_tree.glb",
+    "glbBytes": 2636432,
+    "triangles": 18722,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.2121,
+      1.8672,
+      1.0632
+    ]
+  },
+  {
+    "id": "italian-cypress-tree",
+    "title": "Italian Cypress Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/italian_cypress_tree.glb",
+    "glbBytes": 2785448,
+    "triangles": 18498,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.6324,
+      1.8978,
+      0.6478
+    ]
+  },
+  {
+    "id": "fan-palm-tree",
+    "title": "Fan Palm Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/fan_palm_tree.glb",
+    "glbBytes": 2811164,
+    "triangles": 19282,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8399,
+      1.8955,
+      0.8628
+    ]
+  },
+  {
+    "id": "windmill-palm-tree",
+    "title": "Windmill Palm Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/windmill_palm_tree.glb",
+    "glbBytes": 2812652,
+    "triangles": 19306,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8923,
+      1.8783,
+      0.8957
+    ]
+  },
+  {
+    "id": "monterey-cypress-tree",
+    "title": "Monterey Cypress Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/monterey_cypress_tree.glb",
+    "glbBytes": 2948828,
+    "triangles": 19948,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.5136,
+      1.2453,
+      1.8882
+    ]
+  },
+  {
+    "id": "cypress-tree",
+    "title": "Cypress Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/cypress_tree.glb",
+    "glbBytes": 2963896,
+    "triangles": 18832,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.6122,
+      1.9134,
+      0.5944
+    ]
+  },
+  {
+    "id": "norfolk-island-pine-tree",
+    "title": "Norfolk Island Pine Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/norfolk_island_pine_tree.glb",
+    "glbBytes": 3012180,
+    "triangles": 19216,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.0787,
+      1.9088,
+      1.0422
+    ]
+  },
+  {
+    "id": "sabal-palmetto-tree",
+    "title": "Sabal Palmetto Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sabal_palmetto_tree.glb",
+    "glbBytes": 3017952,
+    "triangles": 19376,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.0972,
+      1.8586,
+      1.0972
+    ]
+  },
+  {
+    "id": "japanese-black-pine-tree",
+    "title": "Japanese Black Pine Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/japanese_black_pine_tree.glb",
+    "glbBytes": 3045764,
+    "triangles": 19864,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8893,
+      1.2005,
+      0.9343
+    ]
+  },
+  {
+    "id": "italian-stone-pine-tree",
+    "title": "Italian Stone Pine Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/italian_stone_pine_tree.glb",
+    "glbBytes": 3115672,
+    "triangles": 19282,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.7687,
+      1.895,
+      1.7509
+    ]
+  },
+  {
+    "id": "bristlecone-pine-tree",
+    "title": "Bristlecone Pine Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/bristlecone_pine_tree.glb",
+    "glbBytes": 3150976,
+    "triangles": 18814,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.4595,
+      1.8817,
+      1.6081
+    ]
+  },
+  {
+    "id": "ficus-bonsai-tree",
+    "title": "Ficus Bonsai Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/ficus_bonsai_tree.glb",
+    "glbBytes": 3190804,
+    "triangles": 19636,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.3021,
+      1.8671,
+      1.3228
+    ]
+  },
+  {
+    "id": "palm-tree-cluster",
+    "title": "Palm Tree Cluster",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/palm_tree_cluster.glb",
+    "glbBytes": 3218928,
+    "triangles": 19028,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.585,
+      1.857,
+      1.4179
+    ]
+  },
+  {
+    "id": "foxtail-palm-tree",
+    "title": "Foxtail Palm Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/foxtail_palm_tree.glb",
+    "glbBytes": 3247740,
+    "triangles": 19548,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.166,
+      1.9024,
+      1.1647
+    ]
+  },
+  {
+    "id": "royal-palm-tree",
+    "title": "Royal Palm Tree",
+    "category": "trees",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/royal_palm_tree.glb",
+    "glbBytes": 3266676,
+    "triangles": 19048,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.0458,
+      1.8861,
+      1.0443
+    ]
+  },
+  {
+    "id": "cartoon-palm-tree",
+    "title": "Cartoon Palm Tree",
+    "category": "trees",
+    "style": "stylized",
+    "glbUrl": "",
+    "bundledPath": "models/cartoon_palm_tree.glb",
+    "glbBytes": 1185992,
+    "triangles": 19742,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.5339,
+      1.882,
+      1.3414
+    ]
+  },
+  {
+    "id": "cartoon-pine-tree",
+    "title": "Cartoon Pine Tree",
+    "category": "trees",
+    "style": "stylized",
+    "glbUrl": "",
+    "bundledPath": "models/cartoon_pine_tree.glb",
+    "glbBytes": 1191040,
+    "triangles": 18704,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.4553,
+      1.8965,
+      1.4545
+    ]
+  },
+  {
+    "id": "potted-monstera-plant",
+    "title": "Potted Monstera Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_monstera_plant.glb",
+    "glbBytes": 1979224,
+    "triangles": 19280,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.2043,
+      1.9021,
+      1.2937
+    ]
+  },
+  {
+    "id": "potted-lucky-bamboo",
+    "title": "Potted Lucky Bamboo",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_lucky_bamboo.glb",
+    "glbBytes": 1636504,
+    "triangles": 19782,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.9205,
+      1.8968,
+      0.8937
+    ]
+  },
+  {
+    "id": "potted-elephant-ear-plant",
+    "title": "Potted Elephant Ear Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_elephant_ear_plant.glb",
+    "glbBytes": 1657860,
+    "triangles": 19168,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.1024,
+      1.9103,
+      1.1276
+    ]
+  },
+  {
+    "id": "potted-birds-nest-fern",
+    "title": "Potted Birds Nest Fern",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_birds_nest_fern.glb",
+    "glbBytes": 1688720,
+    "triangles": 19550,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.863,
+      1.7376,
+      1.7536
+    ]
+  },
+  {
+    "id": "potted-pilea-plant",
+    "title": "Potted Pilea Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_pilea_plant.glb",
+    "glbBytes": 1711944,
+    "triangles": 19702,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.5936,
+      1.9031,
+      1.5493
+    ]
+  },
+  {
+    "id": "potted-philodendron-plant",
+    "title": "Potted Philodendron Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_philodendron_plant.glb",
+    "glbBytes": 1790292,
+    "triangles": 19148,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.5254,
+      1.8964,
+      1.5422
+    ]
+  },
+  {
+    "id": "potted-snake-plant",
+    "title": "Potted Snake Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_snake_plant.glb",
+    "glbBytes": 1816256,
+    "triangles": 18572,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.7172,
+      1.9065,
+      0.5993
+    ]
+  },
+  {
+    "id": "potted-yucca-plant",
+    "title": "Potted Yucca Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_yucca_plant.glb",
+    "glbBytes": 1873440,
+    "triangles": 18750,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.8243,
+      1.8842,
+      0.7965
+    ]
+  },
+  {
+    "id": "potted-rose-bush",
+    "title": "Potted Rose Bush",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_rose_bush.glb",
+    "glbBytes": 1902560,
+    "triangles": 19732,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.309,
+      1.9075,
+      1.3721
+    ]
+  },
+  {
+    "id": "agave-plant",
+    "title": "Agave Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/agave_plant.glb",
+    "glbBytes": 1930816,
+    "triangles": 19778,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.7338,
+      1.4142,
+      1.87
+    ]
+  },
+  {
+    "id": "potted-pepper-plant",
+    "title": "Potted Pepper Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_pepper_plant.glb",
+    "glbBytes": 1954300,
+    "triangles": 19718,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.0968,
+      1.9032,
+      1.1395
+    ]
+  },
+  {
+    "id": "potted-bird-of-paradise-plant",
+    "title": "Bird of Paradise in a Handled Basket",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_bird_of_paradise_plant.glb",
+    "glbBytes": 1963368,
+    "triangles": 19984,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.1548,
+      1.8701,
+      1.2447
+    ]
+  },
+  {
+    "id": "potted-jade-plant",
+    "title": "Potted Jade Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_jade_plant.glb",
+    "glbBytes": 1983900,
+    "triangles": 19944,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.0369,
+      1.9039,
+      1.1108
+    ]
+  },
+  {
+    "id": "potted-cast-iron-plant",
+    "title": "Potted Cast Iron Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_cast_iron_plant.glb",
+    "glbBytes": 2016588,
+    "triangles": 18656,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.057,
+      1.8955,
+      1.0723
+    ]
+  },
+  {
+    "id": "potted-hibiscus-plant",
+    "title": "Potted Hibiscus Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_hibiscus_plant.glb",
+    "glbBytes": 2019208,
+    "triangles": 19756,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.4165,
+      1.8917,
+      1.4376
+    ]
+  },
+  {
+    "id": "potted-coffee-plant",
+    "title": "Potted Coffee Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_coffee_plant.glb",
+    "glbBytes": 2143420,
+    "triangles": 19300,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.2361,
+      1.9008,
+      1.2498
+    ]
+  },
+  {
+    "id": "potted-calathea-plant",
+    "title": "Potted Calathea Plant",
+    "category": "plants",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/potted_calathea_plant.glb",
+    "glbBytes": 2274828,
+    "triangles": 19244,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.284,
+      1.8911,
+      1.4221
+    ]
+  },
+  {
+    "id": "gas-fire-pit-table",
+    "title": "Gas Fire Pit Table",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/gas_fire_pit_table.glb",
+    "glbBytes": 1255376,
+    "triangles": 19318,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8888,
+      1.6834,
+      1.7944
+    ]
+  },
+  {
+    "id": "garden-kneeler-bench",
+    "title": "Garden Kneeler Bench",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/garden_kneeler_bench.glb",
+    "glbBytes": 1269736,
+    "triangles": 19014,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.3337,
+      1.9104,
+      1.6046
+    ]
+  },
+  {
+    "id": "solar-garden-path-light",
+    "title": "Solar Garden Path Light",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/solar_garden_path_light.glb",
+    "glbBytes": 1345724,
+    "triangles": 19882,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.7444,
+      1.8959,
+      0.7408
+    ]
+  },
+  {
+    "id": "wrought-iron-bistro-chair",
+    "title": "Wrought Iron Bistro Chair",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/wrought_iron_bistro_chair.glb",
+    "glbBytes": 1396652,
+    "triangles": 19390,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.972,
+      1.904,
+      1.1083
+    ]
+  },
+  {
+    "id": "white-plastic-lawn-chair",
+    "title": "White Plastic Lawn Chair",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/white_plastic_lawn_chair.glb",
+    "glbBytes": 1536448,
+    "triangles": 19058,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.1025,
+      1.889,
+      1.2344
+    ]
+  },
+  {
+    "id": "portable-charcoal-grill",
+    "title": "Portable Charcoal Grill",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/portable_charcoal_grill.glb",
+    "glbBytes": 1547992,
+    "triangles": 19380,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.6955,
+      1.8547,
+      1.9009
+    ]
+  },
+  {
+    "id": "wooden-adirondack-chair",
+    "title": "Wooden Adirondack Chair",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/wooden_adirondack_chair.glb",
+    "glbBytes": 1581284,
+    "triangles": 19984,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.3917,
+      1.9088,
+      1.472
+    ]
+  },
+  {
+    "id": "folding-lawn-chair",
+    "title": "Folding Lawn Chair",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/folding_lawn_chair.glb",
+    "glbBytes": 1636532,
+    "triangles": 19744,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.2142,
+      1.8983,
+      1.3832
+    ]
+  },
+  {
+    "id": "raised-wooden-planter-box",
+    "title": "Raised Wooden Planter Box",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/raised_wooden_planter_box.glb",
+    "glbBytes": 1814988,
+    "triangles": 19648,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.3822,
+      1.0257,
+      1.8893
+    ]
+  },
+  {
+    "id": "round-metal-patio-table",
+    "title": "Round Metal Patio Table",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/round_metal_patio_table.glb",
+    "glbBytes": 1850520,
+    "triangles": 19550,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8987,
+      1.4201,
+      1.8999
+    ]
+  },
+  {
+    "id": "bamboo-shishi-odoshi-fountain",
+    "title": "Bamboo Shishi Odoshi Fountain",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/bamboo_shishi_odoshi_fountain.glb",
+    "glbBytes": 1903916,
+    "triangles": 19590,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.3957,
+      1.9084,
+      1.6544
+    ]
+  },
+  {
+    "id": "outdoor-wooden-picnic-table",
+    "title": "Outdoor Wooden Picnic Table",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/outdoor_wooden_picnic_table.glb",
+    "glbBytes": 2011096,
+    "triangles": 18912,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9005,
+      0.8868,
+      1.797
+    ]
+  },
+  {
+    "id": "slatted-park-bench",
+    "title": "Slatted Park Bench",
+    "category": "garden-outdoor",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/slatted_park_bench.glb",
+    "glbBytes": 2036600,
+    "triangles": 18690,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.8975,
+      0.9957,
+      0.9758
+    ]
+  },
+  {
+    "id": "school-desk-and-chair",
+    "title": "School Desk and Chair",
+    "category": "furniture",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/school_desk_and_chair.glb",
+    "glbBytes": 1269316,
+    "triangles": 19676,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.341,
+      1.8945,
+      1.5135
+    ]
+  },
+  {
+    "id": "sofa-table",
+    "title": "Sofa Table",
+    "category": "furniture",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/sofa_table.glb",
+    "glbBytes": 1285380,
+    "triangles": 19694,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9028,
+      1.1633,
+      0.6764
+    ]
+  },
+  {
+    "id": "modern-floor-lamp",
+    "title": "Modern Floor Lamp",
+    "category": "furniture",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/modern_floor_lamp.glb",
+    "glbBytes": 1382984,
+    "triangles": 18784,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      0.5763,
+      1.907,
+      0.5745
+    ]
+  },
+  {
+    "id": "office-desk-chair",
+    "title": "Office Desk Chair",
+    "category": "furniture",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/office_desk_chair.glb",
+    "glbBytes": 1397540,
+    "triangles": 19374,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.2435,
+      1.9017,
+      1.1084
+    ]
+  },
+  {
+    "id": "bedside-table-lamp",
+    "title": "Bedside Table Lamp",
+    "category": "furniture",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/bedside_table_lamp.glb",
+    "glbBytes": 1413268,
+    "triangles": 18500,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.2334,
+      1.901,
+      1.2374
+    ]
+  },
+  {
+    "id": "childrens-table-and-chairs",
+    "title": "Children's Table and Chairs",
+    "category": "furniture",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/childrens_table_and_chairs.glb",
+    "glbBytes": 1486532,
+    "triangles": 18806,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.9079,
+      1.0815,
+      1.1509
+    ]
+  },
+  {
+    "id": "mid-century-modern-armchair",
+    "title": "Mid-Century Modern Armchair",
+    "category": "furniture",
+    "style": "realistic",
+    "glbUrl": "",
+    "bundledPath": "models/mid_century_modern_armchair.glb",
+    "glbBytes": 1613904,
+    "triangles": 18642,
+    "thumbnailUrl": "",
+    "license": "CC0",
+    "dims": [
+      1.6081,
+      1.8998,
+      1.7748
+    ]
+  }
+]

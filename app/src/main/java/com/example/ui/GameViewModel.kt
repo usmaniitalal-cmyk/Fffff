@@ -1,0 +1,658 @@
+package com.example.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.local.BuyerNpcEntity
+import com.example.data.local.CachedMintAssetEntity
+import com.example.data.local.DealershipStateEntity
+import com.example.data.local.SolsticeDatabase
+import com.example.data.local.TransactionEntity
+import com.example.data.local.VehicleEntity
+import com.example.data.local.WholesaleListingEntity
+import com.example.data.mint.MintApiClient
+import com.example.data.mint.MintCatalogItem
+import com.example.data.mint.MintCategory
+import com.example.data.repository.GameRepository
+import com.example.game.audio.SoundEngine
+import com.example.game.model.ContextPrompt
+import com.example.game.model.DamageEvent
+import com.example.game.model.DrivingCameraMode
+import com.example.game.model.GameMode
+import com.example.game.model.HudTelemetry
+import com.example.game.model.NegotiationEngine
+import com.example.game.model.NegotiationOutcome
+import com.example.game.model.WeatherMode
+import com.example.game.physics.PhysicsEngine
+import com.example.render.GraphicsQualityManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class DeskUiState(
+  val selectedTab: Int = 0,
+  val mintCategory: MintCategory = MintCategory.ALL,
+  val mintQuery: String = "",
+  val mintSearching: Boolean = false,
+  val mintResults: List<MintCatalogItem> = emptyList(),
+  val mintDownloadingId: String? = null,
+  val mintError: String? = null,
+  val selectedCarForMintSwap: Long? = null,
+)
+
+data class NegotiationUiState(
+  val buyerId: Long,
+  val vehicleId: Long,
+  val buyerMessage: String,
+  val askPrice: Long,
+  val closedWon: Boolean = false,
+  val closedLost: Boolean = false,
+  val lastProfit: Long = 0L,
+)
+
+data class GameUiState(
+  val state: DealershipStateEntity = DealershipStateEntity(),
+  val vehicles: List<VehicleEntity> = emptyList(),
+  val listings: List<WholesaleListingEntity> = emptyList(),
+  val buyers: List<BuyerNpcEntity> = emptyList(),
+  val transactions: List<TransactionEntity> = emptyList(),
+  val cachedAssets: List<CachedMintAssetEntity> = emptyList(),
+  val mode: GameMode = GameMode.TITLE,
+  val drivingCamera: DrivingCameraMode = DrivingCameraMode.CHASE,
+  val inspectVehicleId: Long? = null,
+  val negotiation: NegotiationUiState? = null,
+  val desk: DeskUiState = DeskUiState(),
+  val toastMessage: String? = null,
+)
+
+class GameViewModel(app: Application) : AndroidViewModel(app) {
+  private val db = SolsticeDatabase.getInstance(app)
+  val repository = GameRepository(db.solsticeDao(), MintApiClient(app))
+  val physics = PhysicsEngine()
+  val sound = SoundEngine()
+
+  // Launches straight into the live 3D Los Angeles coastal showroom — NO startup downloads!
+  private val _mode = MutableStateFlow(GameMode.TITLE)
+  private val _drivingCamera = MutableStateFlow(DrivingCameraMode.CHASE)
+  private val _inspectVehicleId = MutableStateFlow<Long?>(null)
+  private val _negotiation = MutableStateFlow<NegotiationUiState?>(null)
+  private val _desk = MutableStateFlow(DeskUiState())
+  private val _toast = MutableStateFlow<String?>(null)
+
+  private val _telemetry = MutableStateFlow(HudTelemetry())
+  val telemetry: StateFlow<HudTelemetry> = _telemetry.asStateFlow()
+
+  private data class DbBundle(
+    val state: DealershipStateEntity,
+    val vehicles: List<VehicleEntity>,
+    val listings: List<WholesaleListingEntity>,
+    val buyers: List<BuyerNpcEntity>,
+    val transactions: List<TransactionEntity>,
+    val cachedAssets: List<CachedMintAssetEntity>,
+  )
+
+  private val dbBundle = combine(
+    repository.stateFlow,
+    repository.vehiclesFlow,
+    repository.listingsFlow,
+    repository.buyersFlow,
+    repository.transactionsFlow,
+  ) { state, cars, listings, buyers, txs ->
+    listOf(state, cars, listings, buyers, txs)
+  }.combine(repository.cachedAssetsFlow) { list, cached ->
+    @Suppress("UNCHECKED_CAST")
+    DbBundle(
+      state = (list[0] as? DealershipStateEntity) ?: DealershipStateEntity(),
+      vehicles = list[1] as List<VehicleEntity>,
+      listings = list[2] as List<WholesaleListingEntity>,
+      buyers = list[3] as List<BuyerNpcEntity>,
+      transactions = list[4] as List<TransactionEntity>,
+      cachedAssets = cached,
+    )
+  }
+
+  private val uiControls = combine(
+    _mode, _drivingCamera, _inspectVehicleId, _negotiation, _desk
+  ) { mode, cam, inspect, neg, desk ->
+    arrayOf(mode, cam, inspect, neg, desk)
+  }.combine(_toast) { arr, toast -> arr to toast }
+
+  val uiState: StateFlow<GameUiState> = combine(dbBundle, uiControls) { dbData, (arr, toast) ->
+    GameUiState(
+      state = dbData.state,
+      vehicles = dbData.vehicles,
+      listings = dbData.listings,
+      buyers = dbData.buyers,
+      transactions = dbData.transactions,
+      cachedAssets = dbData.cachedAssets,
+      mode = arr[0] as GameMode,
+      drivingCamera = arr[1] as DrivingCameraMode,
+      inspectVehicleId = arr[2] as Long?,
+      negotiation = arr[3] as NegotiationUiState?,
+      desk = arr[4] as DeskUiState,
+      toastMessage = toast,
+    )
+  }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GameUiState())
+
+  private var initializedStartPos = false
+
+  init {
+    sound.start()
+    viewModelScope.launch {
+      repository.ensureSeeded()
+      searchMintCatalog(MintCategory.ALL, "")
+      repository.stateFlow.collect { s ->
+        if (s != null) {
+          sound.enabled = s.soundEnabled
+          physics.autoTimeOfDay = s.autoTimeOfDay
+          physics.weatherMode = WeatherMode.fromId(s.weatherMode)
+          if (!initializedStartPos) {
+            initializedStartPos = true
+            physics.setPlayerStart(s.playerX, s.playerZ, s.playerYaw)
+            physics.timeOfDayHours = s.timeOfDayHours
+          }
+        }
+      }
+    }
+  }
+
+  val autoDetectedPresetLabel: String = GraphicsQualityManager.detectDevicePreset(app).label
+
+  fun cycleTimeOfDayPreset() {
+    val presets = listOf(6.6f, 10.2f, 13.5f, 16.8f, 19.3f, 22.4f)
+    val cur = physics.timeOfDayHours
+    val next = presets.firstOrNull { it > cur + 0.8f } ?: presets.first()
+    physics.timeOfDayHours = next
+    val label = when {
+      next < 8f -> "Coastal Dawn"
+      next < 12f -> "Clear Morning"
+      next < 15.5f -> "Bright Midday"
+      next < 18.2f -> "Golden Hour"
+      next < 20.5f -> "Coastal Dusk"
+      else -> "Clear Night"
+    }
+    viewModelScope.launch {
+      repository.updateState { it.copy(timeOfDayHours = next, autoTimeOfDay = false) }
+    }
+    showToast("Lighting: $label (${formatClock(next)})")
+  }
+
+  fun cycleWeatherMode() {
+    val modes = WeatherMode.entries
+    val cur = WeatherMode.fromId(uiState.value.state.weatherMode)
+    val next = modes[(cur.ordinal + 1) % modes.size]
+    setWeatherMode(next)
+  }
+
+  fun setWeatherMode(mode: WeatherMode) {
+    physics.weatherMode = mode
+    viewModelScope.launch {
+      repository.updateState { it.copy(weatherMode = mode.id) }
+    }
+    showToast("Weather: ${mode.label}")
+  }
+
+  fun setGraphicsPreset(presetId: String) {
+    val highShadows = presetId != "LOW"
+    viewModelScope.launch {
+      repository.updateState { it.copy(graphicsPreset = presetId, highQualityShadows = highShadows) }
+    }
+    val label = if (presetId == "AUTO") "Auto ($autoDetectedPresetLabel)" else presetId.lowercase().replaceFirstChar { it.uppercase() }
+    showToast("Graphics preset: $label")
+  }
+
+  fun onTelemetry(t: HudTelemetry) {
+    _telemetry.value = t
+    sound.isDriving = _mode.value == GameMode.DRIVING
+    sound.rpmFraction = t.rpmFraction
+    sound.throttle = physics.input.throttle
+    sound.isDrifting = t.isDrifting
+    sound.rainIntensity = physics.rainIntensity
+  }
+
+  fun onCollisionImpact() {
+    sound.playImpact()
+  }
+
+  fun onThunder() {
+    sound.playThunder()
+  }
+
+  fun onDamageEvent(ev: DamageEvent) {
+    val v = physics.vehicles[ev.vehicleId] ?: return
+    viewModelScope.launch {
+      repository.persistVehicleDamage(
+        vehicleId = ev.vehicleId,
+        front = v.damageFront,
+        rear = v.damageRear,
+        left = v.damageLeft,
+        right = v.damageRight,
+        glass = v.damageGlass,
+      )
+    }
+  }
+
+  fun startContinue() {
+    viewModelScope.launch { repository.markStarted() }
+    _mode.value = GameMode.ROAMING
+    showToast("Walk the terrace, test drive any car, or negotiate with buyers.")
+  }
+
+  fun startNewShowroom() {
+    viewModelScope.launch {
+      repository.resetNewShowroom(markStarted = true)
+      physics.exitCurrentVehicle()
+      physics.setPlayerStart(0f, 11.5f, 0f)
+      _mode.value = GameMode.ROAMING
+      showToast("Welcome to Solstice Motors — coastal showroom ready offline.")
+    }
+  }
+
+  fun openTitle() {
+    savePlayerPosition()
+    _mode.value = GameMode.TITLE
+  }
+
+  fun savePlayerPosition() {
+    if (_mode.value == GameMode.DRIVING) return
+    val p = physics.player
+    viewModelScope.launch {
+      repository.savePlayerTransform(p.x, p.z, p.yaw)
+    }
+  }
+
+  fun handleContextAction(prompt: ContextPrompt, isSecondary: Boolean = false) {
+    when (prompt) {
+      is ContextPrompt.VehicleNear -> {
+        if (isSecondary) {
+          openInspect(prompt.vehicleId)
+        } else {
+          enterVehicle(prompt.vehicleId)
+        }
+      }
+      is ContextPrompt.BuyerNear -> startNegotiation(prompt.buyerId)
+      ContextPrompt.DealerDesk -> openDesk(tab = 0)
+      ContextPrompt.None -> Unit
+    }
+  }
+
+  fun enterVehicle(vehicleId: Long) {
+    if (physics.enterNearestVehicle(vehicleId)) {
+      sound.playDoorLatch()
+      _inspectVehicleId.value = null
+      _mode.value = GameMode.DRIVING
+    }
+  }
+
+  fun exitVehicle() {
+    val exited = physics.exitCurrentVehicle()
+    sound.playDoorLatch()
+    _mode.value = GameMode.ROAMING
+    savePlayerPosition()
+    if (exited != null && exited.second > 35f) {
+      viewModelScope.launch {
+        repository.recordTestDrive(exited.first, exited.second)
+      }
+      showToast("Test drive logged (${exited.second.toInt()} m) — buyer interest boosted.")
+    }
+  }
+
+  fun cycleDrivingCamera() {
+    val modes = DrivingCameraMode.entries
+    _drivingCamera.value = modes[(_drivingCamera.value.ordinal + 1) % modes.size]
+  }
+
+  fun toggleHeadlights() {
+    val on = physics.toggleHeadlights()
+    showToast(if (on) "Headlights ON" else "Headlights OFF")
+  }
+
+  fun toggleHazards() {
+    val on = physics.toggleHazards()
+    showToast(if (on) "Hazard lights ON" else "Hazard lights OFF")
+  }
+
+  fun honkHorn() = sound.playHorn()
+
+  fun openInspect(vehicleId: Long) {
+    _inspectVehicleId.value = vehicleId
+    _mode.value = GameMode.INSPECT
+  }
+
+  fun closeModalToRoaming() {
+    _inspectVehicleId.value = null
+    _negotiation.value = null
+    _mode.value = GameMode.ROAMING
+  }
+
+  fun detailVehicle(vehicleId: Long) {
+    viewModelScope.launch {
+      repository.detailVehicle(vehicleId).fold(
+        onSuccess = {
+          sound.playDetailShimmer()
+          showToast(it)
+        },
+        onFailure = { showToast(it.message ?: "Unable to detail car") },
+      )
+    }
+  }
+
+  fun serviceVehicle(vehicleId: Long) {
+    viewModelScope.launch {
+      repository.serviceVehicle(vehicleId).fold(
+        onSuccess = {
+          sound.playDetailShimmer()
+          showToast(it)
+        },
+        onFailure = { showToast(it.message ?: "Unable to service car") },
+      )
+    }
+  }
+
+  fun repairVehicle(vehicleId: Long) {
+    viewModelScope.launch {
+      repository.repairVehicle(vehicleId).fold(
+        onSuccess = {
+          sound.playDetailShimmer()
+          showToast(it)
+        },
+        onFailure = { showToast(it.message ?: "Unable to repair car") },
+      )
+    }
+  }
+
+  fun resetVehicleToBay(car: VehicleEntity) {
+    physics.resetVehicleToBay(car)
+    showToast("${car.make} ${car.model} returned to Bay ${car.bayIndex + 1}")
+  }
+
+  fun startNegotiation(buyerId: Long) {
+    val buyer = uiState.value.buyers.firstOrNull { it.id == buyerId } ?: return
+    val car = uiState.value.vehicles.firstOrNull { it.id == buyer.targetVehicleId } ?: return
+    _negotiation.value = NegotiationUiState(
+      buyerId = buyer.id,
+      vehicleId = car.id,
+      buyerMessage = when (buyer.archetype) {
+        "COLLECTOR" -> "I've been hunting for a ${car.year} ${car.make} ${car.model} in ${car.colorName}. Opening offer: \$${GameRepository.formatMoney(buyer.currentOffer)}."
+        "BARGAIN_HUNTER" -> "Sleek showroom. Still watching my budget — would you take \$${GameRepository.formatMoney(buyer.currentOffer)}?"
+        "IMPULSE" -> "Saw this gleaming in the coastal sun and had to stop. How about \$${GameRepository.formatMoney(buyer.currentOffer)}?"
+        else -> "Incredible stance on the ${car.model}. My opening offer is \$${GameRepository.formatMoney(buyer.currentOffer)}."
+      },
+      askPrice = car.marketValue,
+    )
+    _mode.value = GameMode.NEGOTIATE
+  }
+
+  fun updateAskPrice(price: Long) {
+    _negotiation.update { it?.copy(askPrice = price.coerceAtLeast(10_000L)) }
+  }
+
+  fun submitCounterOffer() {
+    val neg = _negotiation.value ?: return
+    val buyer = uiState.value.buyers.firstOrNull { it.id == neg.buyerId } ?: return
+    val car = uiState.value.vehicles.firstOrNull { it.id == neg.vehicleId } ?: return
+
+    viewModelScope.launch {
+      when (val outcome = NegotiationEngine.evaluateOffer(buyer, car, neg.askPrice)) {
+        is NegotiationOutcome.Accepted -> {
+          val profit = repository.closeSale(outcome.buyer, car, outcome.agreedPrice).getOrDefault(0L)
+          physics.triggerCelebrate()
+          sound.playSaleChime()
+          _negotiation.value = neg.copy(
+            buyerMessage = outcome.reply,
+            closedWon = true,
+            lastProfit = profit,
+          )
+        }
+        is NegotiationOutcome.Counter -> {
+          repository.updateBuyer(outcome.buyer)
+          _negotiation.value = neg.copy(buyerMessage = outcome.reply)
+        }
+        is NegotiationOutcome.WalkAway -> {
+          repository.updateBuyer(outcome.buyer)
+          _negotiation.value = neg.copy(buyerMessage = outcome.reply, closedLost = true)
+        }
+      }
+    }
+  }
+
+  fun acceptBuyerOffer() {
+    val neg = _negotiation.value ?: return
+    val buyer = uiState.value.buyers.firstOrNull { it.id == neg.buyerId } ?: return
+    val car = uiState.value.vehicles.firstOrNull { it.id == neg.vehicleId } ?: return
+    viewModelScope.launch {
+      val profit = repository.closeSale(buyer, car, buyer.currentOffer).getOrDefault(0L)
+      physics.triggerCelebrate()
+      sound.playSaleChime()
+      _negotiation.value = neg.copy(
+        buyerMessage = "Deal locked. Keys transferred to new owner!",
+        closedWon = true,
+        lastProfit = profit,
+      )
+    }
+  }
+
+  fun useNegotiationPitch(pitchType: String) {
+    val neg = _negotiation.value ?: return
+    val buyer = uiState.value.buyers.firstOrNull { it.id == neg.buyerId } ?: return
+    val car = uiState.value.vehicles.firstOrNull { it.id == neg.vehicleId } ?: return
+    val (updated, reply) = NegotiationEngine.applyPitch(buyer, car, pitchType)
+    viewModelScope.launch { repository.updateBuyer(updated) }
+    _negotiation.value = neg.copy(buyerMessage = reply)
+  }
+
+  fun openDesk(tab: Int = 0) {
+    _desk.update {
+      it.copy(
+        selectedTab = tab,
+        selectedCarForMintSwap = it.selectedCarForMintSwap ?: uiState.value.vehicles.firstOrNull()?.id,
+      )
+    }
+    if (tab == 3 && _desk.value.mintResults.isEmpty()) {
+      searchMintCatalog(_desk.value.mintCategory, _desk.value.mintQuery)
+    }
+    _mode.value = GameMode.DESK
+  }
+
+  fun selectDeskTab(tab: Int) {
+    _desk.update { it.copy(selectedTab = tab) }
+    if (tab == 3 && _desk.value.mintResults.isEmpty() && !_desk.value.mintSearching) {
+      searchMintCatalog()
+    }
+  }
+
+  fun buyWholesale(listing: WholesaleListingEntity) {
+    viewModelScope.launch {
+      repository.buyWholesaleListing(listing).fold(
+        onSuccess = {
+          sound.playSaleChime()
+          showToast(it)
+        },
+        onFailure = { showToast(it.message ?: "Could not acquire car") },
+      )
+    }
+  }
+
+  fun advanceDay() {
+    viewModelScope.launch {
+      repository.advanceDay()
+      sound.playDetailShimmer()
+      showToast("Day ${uiState.value.state.dayNumber + 1} — fresh exotic arrivals & buyers online.")
+    }
+  }
+
+  fun setMintCategory(category: MintCategory) {
+    _desk.update { it.copy(mintCategory = category, mintQuery = "") }
+    searchMintCatalog(category, "")
+  }
+
+  fun setMintQuery(query: String) {
+    _desk.update { it.copy(mintQuery = query) }
+  }
+
+  fun selectCarForMintSwap(carId: Long) {
+    _desk.update { it.copy(selectedCarForMintSwap = carId) }
+  }
+
+  fun searchMintCatalog(
+    category: MintCategory = _desk.value.mintCategory,
+    query: String = _desk.value.mintQuery,
+  ) {
+    _desk.update { it.copy(mintSearching = true, mintError = null) }
+    viewModelScope.launch {
+      repository.searchMintModels(category, query).fold(
+        onSuccess = { items ->
+          _desk.update {
+            it.copy(
+              mintSearching = false,
+              mintResults = items,
+              mintError = if (items.isEmpty()) "No models matched \"$query\"." else null,
+            )
+          }
+        },
+        onFailure = { err ->
+          _desk.update {
+            it.copy(
+              mintSearching = false,
+              mintError = err.message ?: "Offline catalog error.",
+            )
+          }
+        },
+      )
+    }
+  }
+
+  fun downloadAndApplyMint(item: MintCatalogItem) {
+    _desk.update { it.copy(mintDownloadingId = item.id, mintError = null) }
+    viewModelScope.launch {
+      repository.downloadAndCacheMintAsset(item).fold(
+        onSuccess = { cached ->
+          _desk.update { it.copy(mintDownloadingId = null) }
+          applyCachedMintAsset(cached)
+        },
+        onFailure = { err ->
+          _desk.update {
+            it.copy(
+              mintDownloadingId = null,
+              mintError = err.message ?: "Model skipped for stability — bundled 3D models remain active.",
+            )
+          }
+        },
+      )
+    }
+  }
+
+  fun applyCachedMintAsset(asset: CachedMintAssetEntity) {
+    viewModelScope.launch {
+      val cat = asset.category.lowercase()
+      when {
+        cat == "cars" || cat == "sci-fi" -> {
+          val carId = _desk.value.selectedCarForMintSwap ?: uiState.value.vehicles.firstOrNull()?.id
+          if (carId != null) {
+            repository.assignMintAssetToVehicle(asset, carId)
+            showToast("Equipped \"${asset.title}\" onto bay vehicle.")
+          } else {
+            showToast("No vehicle in showroom to swap.")
+          }
+        }
+        cat == "characters" -> {
+          repository.assignMintAssetToEnvironment(asset, "character")
+          showToast("Updated character rig with \"${asset.title}\".")
+        }
+        cat == "trees" -> {
+          repository.assignMintAssetToEnvironment(asset, "tree")
+          showToast("Updated palms with \"${asset.title}\".")
+        }
+        cat == "plants" || cat == "garden-outdoor" -> {
+          repository.assignMintAssetToEnvironment(asset, "plant")
+          showToast("Updated plaza planters with \"${asset.title}\".")
+        }
+        cat == "furniture" -> {
+          repository.assignMintAssetToEnvironment(asset, "furniture")
+          showToast("Equipped lounge asset \"${asset.title}\".")
+        }
+        else -> {
+          repository.assignMintAssetToEnvironment(asset, "building")
+          showToast("Selected environment asset \"${asset.title}\".")
+        }
+      }
+    }
+  }
+
+  fun resetMintOverrides() {
+    viewModelScope.launch {
+      repository.updateState {
+        it.copy(
+          characterMintModelPath = null,
+          treeMintModelPath = "asset://models/travelers_palm_tree.glb",
+          plantMintModelPath = "asset://models/potted_rubber_plant.glb",
+          furnitureMintModelPath = "asset://models/white_modern_sofa.glb",
+          environmentMintModelPath = null,
+        )
+      }
+      showToast("Restored bundled showroom models.")
+    }
+  }
+
+  fun updateSettings(
+    soundEnabled: Boolean? = null,
+    highQualityShadows: Boolean? = null,
+    steeringWheelMode: Boolean? = null,
+    sunProgress: Float? = null,
+    cameraSensitivity: Float? = null,
+    autoTimeOfDay: Boolean? = null,
+    timeOfDayHours: Float? = null,
+    graphicsPreset: String? = null,
+    weatherMode: String? = null,
+  ) {
+    if (timeOfDayHours != null) {
+      physics.timeOfDayHours = timeOfDayHours
+    }
+    if (autoTimeOfDay != null) {
+      physics.autoTimeOfDay = autoTimeOfDay
+    }
+    if (weatherMode != null) {
+      physics.weatherMode = WeatherMode.fromId(weatherMode)
+    }
+    viewModelScope.launch {
+      repository.updateState { s ->
+        s.copy(
+          soundEnabled = soundEnabled ?: s.soundEnabled,
+          highQualityShadows = highQualityShadows ?: s.highQualityShadows,
+          steeringWheelMode = steeringWheelMode ?: s.steeringWheelMode,
+          sunProgress = sunProgress ?: s.sunProgress,
+          cameraSensitivity = cameraSensitivity ?: s.cameraSensitivity,
+          autoTimeOfDay = autoTimeOfDay ?: s.autoTimeOfDay,
+          timeOfDayHours = timeOfDayHours ?: s.timeOfDayHours,
+          graphicsPreset = graphicsPreset ?: s.graphicsPreset,
+          weatherMode = weatherMode ?: s.weatherMode,
+        )
+      }
+    }
+  }
+
+  fun formatClock(hoursRaw: Float): String {
+    val h = ((hoursRaw % 24f) + 24f) % 24f
+    val hh = h.toInt()
+    val mm = ((h - hh) * 60f).toInt().coerceIn(0, 59)
+    return "%02d:%02d".format(hh, mm)
+  }
+
+  fun showToast(msg: String) {
+    _toast.value = msg
+  }
+
+  fun dismissToast() {
+    _toast.value = null
+  }
+
+  override fun onCleared() {
+    super.onCleared()
+    sound.stop()
+  }
+}

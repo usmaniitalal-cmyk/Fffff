@@ -1,0 +1,6 @@
+{
+  "name": "Solstice Motors",
+  "description": "Realistic 3D coastal luxury car dealership simulation with physics-based driving, walking, buyer negotiation, and Mint CC0 3D asset loading.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
