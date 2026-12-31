@@ -111,7 +111,7 @@ object ProceduralPbrTextures {
   }
 
   fun get(kind: String, rawSize: Int = 128): PbrTexSet {
-    val size = rawSize.coerceIn(128, 256) // crisp mipmapped tiles with fast startup & safe mobile VRAM
+    val size = rawSize.coerceIn(64, 256) // 64px for Safe Mode/emulators; 128–256px for crisp mobile tiles
     val key = "$kind@$size"
     synchronized(cache) {
       cache[key]?.let { return it }

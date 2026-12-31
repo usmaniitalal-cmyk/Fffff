@@ -1,6 +1,7 @@
 package com.example.render
 
 import android.content.Context
+import android.graphics.PixelFormat
 import android.opengl.Matrix
 import android.view.Choreographer
 import android.view.SurfaceHolder
@@ -9,6 +10,8 @@ import com.example.data.local.BuyerNpcEntity
 import com.example.data.local.DealershipStateEntity
 import com.example.data.local.VehicleEntity
 import com.example.data.mint.BundledMintCatalog
+import com.example.diagnostics.AppErrorReporter
+import com.example.diagnostics.DiagnosticSeverity
 import com.example.game.model.DamageEvent
 import com.example.game.model.DrivingCameraMode
 import com.example.game.model.GameMode
@@ -34,12 +37,21 @@ import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import com.google.android.filament.gltfio.AssetLoader
 import com.google.android.filament.gltfio.FilamentAsset
+import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
 import com.google.android.filament.utils.Utils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -47,14 +59,16 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Photorealistic Google Filament 1.82.0 3D engine configured for natural Los Angeles coastal daylight:
- * - Cascaded Shadow Maps (1–4 cascades) + contact shadows + soft penumbra
- * - Procedural tiling PBR textures (albedo + normal + ORM/AO) with mipmaps
- * - ACES Filmic color grading, smooth auto-exposure, SSAO/GTAO bent normals, SSR, TAA/MSAA, DoF
- * - Dynamic weather (Clear, Overcast, Rain streaks, Wet-road puddles, Thunderstorm lightning, Fog)
- * - Functional vehicle lights (headlight beams, brake bars, blinking turn/hazard signals)
- * - Visual directional vehicle damage (scuffed bumpers, frosted/cracked glass)
- * - Wind-driven vegetation sway + 5 auto-detected hardware quality presets
+ * Non-blocking, crash-resilient Google Filament 1.82.0 3D engine for Solstice Motors.
+ *
+ * Key stability guarantees:
+ * - Defers native Filament initialization until after the surface exists so Frame 1 never blocks.
+ * - Generates procedural PBR textures/GLBs and reads bundled `.glb` files off the main thread.
+ * - Uploads prepared GLB buffers incrementally inside a per-frame time budget to prevent ANRs.
+ * - Honors Safe Mode and auto-detected cloud/software emulators with lightweight PBR geometry,
+ *   capped shadows, and OpenGL ES fallback to avoid SwiftShader hangs and driver aborts.
+ * - Includes a frame-error circuit breaker, strict empty-entity guards, leak-free teardown, and
+ *   in-place [retryEngine] recovery with structured diagnostics reporting.
  */
 class FilamentShowroomView(
   context: Context,
@@ -63,6 +77,7 @@ class FilamentShowroomView(
   private val onCollisionImpact: () -> Unit,
   private val onDamageEvent: (DamageEvent) -> Unit = {},
   private val onThunder: () -> Unit = {},
+  private val onRenderStatus: (RenderStatus) -> Unit = {},
 ) : SurfaceView(context), SurfaceHolder.Callback, Choreographer.FrameCallback {
 
   private data class SceneryItem(
@@ -98,6 +113,58 @@ class FilamentShowroomView(
     val baseOffsetY: Float,
   )
 
+  private sealed class PreparedJob(val generation: Int, val label: String) {
+    class WorldGlb(
+      generation: Int,
+      val texSize: Int,
+      val worldBuf: ByteBuffer,
+      val puddlesBuf: ByteBuffer,
+      val cloudsBuf: ByteBuffer,
+      val rainBuf: ByteBuffer,
+    ) : PreparedJob(generation, "Building showroom")
+
+    class SceneryPlacement(
+      generation: Int,
+      val signature: String,
+      val clearExisting: Boolean,
+      val buffer: ByteBuffer,
+      val isHero: Boolean,
+      val targetExtent: Float,
+      val x: Float,
+      val yBase: Float,
+      val z: Float,
+      val yaw: Float,
+      val scale: Float,
+      val swayFactor: Float,
+      val phase: Float,
+    ) : PreparedJob(generation, "Placing landscaping")
+
+    class VehicleGlb(
+      generation: Int,
+      val carId: Long,
+      val signature: String,
+      val bodyClass: String,
+      val buffer: ByteBuffer,
+      val isCustomGlb: Boolean,
+      val damageBuf: ByteBuffer,
+      val lightBuf: ByteBuffer,
+    ) : PreparedJob(generation, "Loading fleet")
+
+    class PlayerGlb(
+      generation: Int,
+      val signature: String,
+      val buffer: ByteBuffer,
+      val isCustomGlb: Boolean,
+    ) : PreparedJob(generation, "Loading avatar")
+
+    class BuyerGlb(
+      generation: Int,
+      val buyerId: Long,
+      val signature: String,
+      val buffer: ByteBuffer,
+    ) : PreparedJob(generation, "Loading buyers")
+  }
+
   private var engine: Engine? = null
   private var renderer: Renderer? = null
   private var scene: Scene? = null
@@ -124,10 +191,33 @@ class FilamentShowroomView(
   private val buyerVisuals = mutableMapOf<Long, CharacterVisual>()
   private var playerVisual: CharacterVisual? = null
 
+  private val uploadQueue = ConcurrentLinkedQueue<PreparedJob>()
+  private val pendingVehicleSigs = mutableMapOf<Long, String>()
+  private val pendingBuyerSigs = mutableMapOf<Long, String>()
+  private var pendingPlayerSig: String? = null
+  private var queuedWorldTexSize = -1
+  private var queuedScenerySignature = ""
+  private var queuedJobCount = 0
+  private var uploadedJobCount = 0
+  private val activeBgBuilders = AtomicInteger(0)
+
+  @Volatile private var initGeneration = 0
+  @Volatile private var bgScope: CoroutineScope = newBgScope()
+  @Volatile private var isInitializing = false
   @Volatile private var isRendering = false
   @Volatile private var isDestroyed = false
+  @Volatile private var engineFailed = false
+  @Volatile private var safeMode: Boolean = AppErrorReporter.safeModeEnabled.value
+  @Volatile private var allowFullAssetsOnEmulator = false
   private var surfaceReady = false
   private var lastFrameNanos = 0L
+  private var consecutiveFrameErrors = 0
+  private var hasEmittedReady = false
+  private var hasMarkedHealthy = false
+  private var pendingSync = true
+  private var pendingWorldRebuild = false
+  private var lastViewportW = 0
+  private var lastViewportH = 0
 
   @Volatile private var currentState = DealershipStateEntity()
   @Volatile private var currentVehicles: List<VehicleEntity> = emptyList()
@@ -151,13 +241,11 @@ class FilamentShowroomView(
   private var activePreset: GraphicsPreset = GraphicsQualityManager.detectDevicePreset(context)
   private var lastPresetId = ""
   private var lastWorldTexSize = -1
-  private var lastScenerySignature = ""
   private var lastLightingKey = ""
   private var lastGradedKey = ""
   private var smoothExposureOffset = 0f
   private var rainFallY = 0f
-  private var pendingSync = true
-  private var pendingWorldRebuild = false
+  private var lastStatusEmitted: RenderStatus? = null
 
   private val tmpMatA = FloatArray(16)
   private val tmpMatB = FloatArray(16)
@@ -165,14 +253,97 @@ class FilamentShowroomView(
   private val rng = Random(13)
   private val isSafeEmulatorMode: Boolean = GraphicsQualityManager.isEmulator()
 
+  private val lightweightAssets: Boolean
+    get() = safeMode || (isSafeEmulatorMode && !allowFullAssetsOnEmulator)
+
   init {
+    setZOrderOnTop(false)
+    setZOrderMediaOverlay(false)
+    holder.setFormat(PixelFormat.OPAQUE)
     holder.addCallback(this)
-    runCatching { initFilament() }
+    emitStatus(RenderStatus.Initializing)
+    AppErrorReporter.record(
+      DiagnosticSeverity.INFO,
+      "Renderer",
+      "SurfaceView created (emulator=$isSafeEmulatorMode, safeMode=$safeMode, preset=${activePreset.label})",
+    )
+  }
+
+  private fun newBgScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+  private fun emitStatus(status: RenderStatus) {
+    if (lastStatusEmitted == status) return
+    lastStatusEmitted = status
+    post { onRenderStatus(status) }
+  }
+
+  private fun scheduleDeferredInit() {
+    if (isDestroyed || engineFailed || engine != null || isInitializing || !surfaceReady) return
+    isInitializing = true
+    emitStatus(RenderStatus.Initializing)
+    post {
+      if (isDestroyed || !surfaceReady || engine != null || engineFailed) {
+        isInitializing = false
+        return@post
+      }
+      try {
+        initFilament()
+        val scHolder = holder
+        if (scHolder.surface != null && scHolder.surface.isValid) {
+          attachSwapChainAndViewport(scHolder)
+        }
+        startLoop()
+      } catch (err: Throwable) {
+        handleFatalRenderError("3D engine failed to start", err)
+      } finally {
+        isInitializing = false
+      }
+    }
+  }
+
+  private fun handleFatalRenderError(summary: String, err: Throwable) {
+    engineFailed = true
+    stopLoop()
+    AppErrorReporter.record(DiagnosticSeverity.ERROR, "Renderer", summary, err)
+    tearDownEngineResources()
+    val detail = "${err::class.java.simpleName}: ${err.message ?: "no detail"}"
+    emitStatus(RenderStatus.Error(summary, detail))
   }
 
   private fun initFilament() {
+    val gen = initGeneration
+    Gltfio.init()
     Utils.init()
-    val eng = Engine.create()
+
+    val eng = if (safeMode || isSafeEmulatorMode) {
+      runCatching { Engine.create(Engine.Backend.OPENGL) }
+        .onFailure {
+          AppErrorReporter.record(
+            DiagnosticSeverity.WARNING,
+            "Renderer",
+            "OpenGL ES backend init failed, falling back to default backend",
+            it,
+          )
+        }
+        .getOrElse { Engine.create() }
+    } else {
+      runCatching { Engine.create() }
+        .onFailure {
+          AppErrorReporter.record(
+            DiagnosticSeverity.WARNING,
+            "Renderer",
+            "Default backend init failed, falling back to OpenGL ES",
+            it,
+          )
+        }
+        .getOrElse { Engine.create(Engine.Backend.OPENGL) }
+    }
+
+    if (isDestroyed || gen != initGeneration) {
+      runCatching { eng.destroy() }
+      return
+    }
+
     engine = eng
     renderer = eng.createRenderer()
     val scn = eng.createScene()
@@ -185,22 +356,20 @@ class FilamentShowroomView(
 
     vw.scene = scn
     vw.camera = cam
-    vw.antiAliasing = View.AntiAliasing.FXAA
-    vw.dithering = View.Dithering.TEMPORAL
-    vw.isPostProcessingEnabled = true
+    val lowSpec = safeMode || isSafeEmulatorMode
+    vw.antiAliasing = if (lowSpec) View.AntiAliasing.NONE else View.AntiAliasing.FXAA
+    vw.dithering = if (lowSpec) View.Dithering.NONE else View.Dithering.TEMPORAL
+    vw.isPostProcessingEnabled = !safeMode
 
     val sky = Skybox.Builder().color(0.36f, 0.54f, 0.78f, 1.0f).build(eng)
     skybox = sky
     scn.skybox = sky
 
-    // Natural California daylight 3-band Spherical Harmonics IBL (cerulean sky + warm sandstone ground bounce)
     updateIndirectLight(eng, scn, goldenFactor = 0.35f, overcast = 0f, isNight = false, flash = 0f)
 
-    // Primary Sun / Moon Cascaded Directional Light
     sunEntity = EntityManager.get().create()
     buildSunLight(eng, scn, activePreset)
 
-    // Warm recessed architectural showroom downlights (3000K-3400K natural halogen warmth)
     val spotDefs = listOf(
       Triple(0f, 4.7f, -1.5f),
       Triple(-7.2f, 4.7f, -2.5f),
@@ -220,7 +389,6 @@ class FilamentShowroomView(
       showroomLightEntities += e
     }
 
-    // Coastal boulevard streetlamps (selected key pools for crisp mobile frame budgets)
     listOf(
       Pair(-24f, 24.2f), Pair(0f, 24.2f), Pair(24f, 24.2f),
       Pair(-18f, 33.8f), Pair(18f, 33.8f),
@@ -229,7 +397,7 @@ class FilamentShowroomView(
       val e = EntityManager.get().create()
       LightManager.Builder(LightManager.Type.POINT)
         .color(1.0f, 0.84f, 0.62f)
-        .intensity(0f) // activated dynamically at dusk/night/storm
+        .intensity(0f)
         .falloff(24f)
         .castShadows(false)
         .build(eng, e)
@@ -244,18 +412,39 @@ class FilamentShowroomView(
     resourceLoader = ResourceLoader(eng)
 
     applyGraphicsPreset(eng, vw, scn, activePreset, rebuildSun = false)
-    rebuildWorldAndWeatherAssets(activePreset)
+    queueWorldAndWeatherBuild(activePreset)
     pendingSync = true
+    emitStatus(RenderStatus.Loading("Preparing showroom", 0, maxOf(1, queuedJobCount)))
+    AppErrorReporter.record(
+      DiagnosticSeverity.INFO,
+      "Renderer",
+      "Filament engine ready (lightweightAssets=$lightweightAssets, shadows=${vw.isShadowingEnabled})",
+    )
+  }
+
+  private fun attachSwapChainAndViewport(holder: SurfaceHolder) {
+    val eng = engine ?: return
+    swapChain?.let { old -> runCatching { eng.destroySwapChain(old) } }
+    swapChain = eng.createSwapChain(holder.surface)
+    val w = if (lastViewportW > 0) lastViewportW else width
+    val h = if (lastViewportH > 0) lastViewportH else height
+    if (w > 0 && h > 0) {
+      filamentView?.viewport = Viewport(0, 0, w, h)
+      val aspect = w.toDouble() / h.toDouble()
+      lastProjFov = camFov
+      lastProjAspect = aspect
+      camera?.setProjection(camFov, aspect, 0.25, activePreset.drawDistance, Camera.Fov.VERTICAL)
+    }
   }
 
   private fun buildSunLight(eng: Engine, scn: Scene, preset: GraphicsPreset) {
-    val mapSz = GraphicsQualityManager.safeShadowMapSize(preset, isSafeEmulatorMode)
-    val cascades = if (isSafeEmulatorMode) preset.shadowCascades.coerceAtMost(2) else preset.shadowCascades.coerceIn(1, 3)
+    val mapSz = GraphicsQualityManager.safeShadowMapSize(preset, safeMode || isSafeEmulatorMode)
+    val cascades = if (safeMode || isSafeEmulatorMode) 1 else preset.shadowCascades.coerceIn(1, 3)
     LightManager.Builder(LightManager.Type.DIRECTIONAL)
       .color(1.0f, 0.94f, 0.84f)
       .intensity(108_000f)
       .direction(0.58f, -0.46f, -0.67f)
-      .castShadows(true)
+      .castShadows(!safeMode)
       .shadowOptions(
         LightManager.ShadowOptions().apply {
           mapSize = mapSz
@@ -264,7 +453,7 @@ class FilamentShowroomView(
           normalBias = 0.65f
           shadowFar = 115f
           shadowBulbRadius = 2.0f
-          screenSpaceContactShadows = false // Safe across all Android GLES drivers
+          screenSpaceContactShadows = false
         }
       )
       .build(eng, sunEntity)
@@ -280,25 +469,25 @@ class FilamentShowroomView(
   ) {
     activePreset = preset
     lastPresetId = preset.id
-    vw.isShadowingEnabled = currentState.highQualityShadows
+    val lowSpec = safeMode || isSafeEmulatorMode
+    vw.isShadowingEnabled = !safeMode && currentState.highQualityShadows
     vw.dynamicResolutionOptions = View.DynamicResolutionOptions().apply {
-      enabled = preset.dynamicResEnabled && !isSafeEmulatorMode
+      enabled = preset.dynamicResEnabled && !lowSpec
       minScale = preset.dynamicResMinScale
       maxScale = preset.dynamicResMaxScale
       quality = View.QualityLevel.MEDIUM
     }
     vw.temporalAntiAliasingOptions = View.TemporalAntiAliasingOptions().apply {
-      enabled = preset.useTaa && !isSafeEmulatorMode
+      enabled = preset.useTaa && !lowSpec
       feedback = 0.14f
       filterWidth = 1.0f
     }
-    // Never combine MSAA with TAA on Android OpenGL ES
     vw.multiSampleAntiAliasingOptions = View.MultiSampleAntiAliasingOptions().apply {
-      enabled = preset.useMsaa && !preset.useTaa && !isSafeEmulatorMode
+      enabled = preset.useMsaa && !preset.useTaa && !lowSpec
       sampleCount = 4
     }
     vw.ambientOcclusionOptions = View.AmbientOcclusionOptions().apply {
-      enabled = preset.aoEnabled && !isSafeEmulatorMode
+      enabled = preset.aoEnabled && !lowSpec
       radius = 0.55f
       intensity = 1.05f
       power = 1.20f
@@ -311,41 +500,353 @@ class FilamentShowroomView(
       lowPassFilter = View.QualityLevel.MEDIUM
     }
     vw.screenSpaceReflectionsOptions = View.ScreenSpaceReflectionsOptions().apply {
-      enabled = false // Prevents native GLES driver crashes across Mali/Adreno/PowerVR
+      enabled = false
+    }
+    if (safeMode) {
+      vw.depthOfFieldOptions = View.DepthOfFieldOptions().apply { enabled = false }
+      vw.bloomOptions = View.BloomOptions().apply { enabled = false }
+      vw.fogOptions = View.FogOptions().apply { enabled = false }
     }
     if (rebuildSun && sunEntity != 0) {
       runCatching { eng.lightManager.destroy(sunEntity) }
-      scn.removeEntities(intArrayOf(sunEntity))
+      runCatching { scn.removeEntities(intArrayOf(sunEntity)) }
       buildSunLight(eng, scn, preset)
     }
     lastLightingKey = ""
     lastGradedKey = ""
     lastProjFov = -1.0
+    lastDofEnabled = null
   }
 
-  private fun rebuildWorldAndWeatherAssets(preset: GraphicsPreset) {
+  private fun queueWorldAndWeatherBuild(preset: GraphicsPreset) {
+    val texSize = if (safeMode || isSafeEmulatorMode) 64 else preset.textureSize.coerceIn(128, 256)
+    if (queuedWorldTexSize == texSize) return
+    queuedWorldTexSize = texSize
+    val gen = initGeneration
+    val rainDrops = if (safeMode) 0 else preset.maxRainDrops
+    queuedJobCount++
+    activeBgBuilders.incrementAndGet()
+
+    bgScope.launch {
+      try {
+        val worldBuf = ShowroomAssetFactory.buildWorldGlb(texSize)
+        val puddlesBuf = ShowroomAssetFactory.buildPuddlesGlb()
+        val cloudsBuf = ShowroomAssetFactory.buildCloudStrataGlb()
+        val rainBuf = ShowroomAssetFactory.buildRainStreaksGlb(rainDrops)
+        if (gen == initGeneration && !isDestroyed) {
+          uploadQueue.add(PreparedJob.WorldGlb(gen, texSize, worldBuf, puddlesBuf, cloudsBuf, rainBuf))
+        }
+      } catch (err: Throwable) {
+        AppErrorReporter.record(DiagnosticSeverity.ERROR, "WorldGen", "Failed to build showroom geometry", err)
+        if (gen == initGeneration) {
+          post { handleFatalRenderError("Showroom geometry failed to build", err) }
+        }
+      } finally {
+        if (gen == initGeneration) activeBgBuilders.decrementAndGet()
+      }
+    }
+  }
+
+  private fun queueDynamicAssets() {
+    val gen = initGeneration
+    val skipHeavyGlbs = lightweightAssets
+
+    // 1. Scenery (deduplicated generation off the UI thread)
+    val treePath = if (skipHeavyGlbs) null else currentState.treeMintModelPath
+    val plantPath = if (skipHeavyGlbs) null else currentState.plantMintModelPath
+    val heroCap = if (skipHeavyGlbs) 0 else activePreset.maxHeroSceneryGlbs
+    val scenSig = "${treePath.orEmpty()}|${plantPath.orEmpty()}|$heroCap|$skipHeavyGlbs"
+    if (scenSig != queuedScenerySignature) {
+      queuedScenerySignature = scenSig
+      val palmCount = WorldLayout.palmPositions.size
+      val cypressCount = WorldLayout.cypressPositions.size
+      val planterCount = WorldLayout.planterPositions.size
+      val totalScenery = palmCount + cypressCount + planterCount
+      queuedJobCount += totalScenery
+      activeBgBuilders.incrementAndGet()
+
+      bgScope.launch {
+        try {
+          val stdPalmBuf = ShowroomAssetFactory.buildPalmTreeGlb()
+          val heroPalmBuf = if (!treePath.isNullOrBlank() && heroCap > 0) {
+            withContext(Dispatchers.IO) { loadAssetOrFile(treePath) }
+          } else null
+          val cypressBuf = ShowroomAssetFactory.buildCypressTreeGlb()
+          val stdPlanterBuf = ShowroomAssetFactory.buildPlanterGlb()
+          val heroPlanterBuf = if (!plantPath.isNullOrBlank() && heroCap > 0) {
+            withContext(Dispatchers.IO) { loadAssetOrFile(plantPath) }
+          } else null
+
+          var first = true
+          WorldLayout.palmPositions.forEachIndexed { idx, (px, pz, scale) ->
+            if (gen != initGeneration || isDestroyed) return@launch
+            val useHero = heroPalmBuf != null && idx < heroCap
+            val src = if (useHero) heroPalmBuf!! else stdPalmBuf
+            uploadQueue.add(
+              PreparedJob.SceneryPlacement(
+                generation = gen,
+                signature = scenSig,
+                clearExisting = first,
+                buffer = duplicateLittleEndian(src),
+                isHero = useHero,
+                targetExtent = 7.8f,
+                x = px, yBase = 0f, z = pz,
+                yaw = idx * 1.17f, scale = scale,
+                swayFactor = 0.032f, phase = idx * 0.91f,
+              )
+            )
+            first = false
+          }
+          WorldLayout.cypressPositions.forEachIndexed { idx, (cx, cz, scale) ->
+            if (gen != initGeneration || isDestroyed) return@launch
+            uploadQueue.add(
+              PreparedJob.SceneryPlacement(
+                generation = gen,
+                signature = scenSig,
+                clearExisting = first,
+                buffer = duplicateLittleEndian(cypressBuf),
+                isHero = false,
+                targetExtent = 1f,
+                x = cx, yBase = 0f, z = cz,
+                yaw = idx * 0.85f, scale = scale,
+                swayFactor = 0.018f, phase = idx * 1.37f,
+              )
+            )
+            first = false
+          }
+          WorldLayout.planterPositions.forEachIndexed { idx, (lx, lz) ->
+            if (gen != initGeneration || isDestroyed) return@launch
+            val useHero = heroPlanterBuf != null && idx < heroCap
+            val src = if (useHero) heroPlanterBuf!! else stdPlanterBuf
+            uploadQueue.add(
+              PreparedJob.SceneryPlacement(
+                generation = gen,
+                signature = scenSig,
+                clearExisting = first,
+                buffer = duplicateLittleEndian(src),
+                isHero = useHero,
+                targetExtent = 1.50f,
+                x = lx, yBase = WorldLayout.groundHeightAt(lx, lz), z = lz,
+                yaw = idx * 0.7f, scale = 1f,
+                swayFactor = 0f, phase = 0f,
+              )
+            )
+            first = false
+          }
+        } catch (err: Throwable) {
+          AppErrorReporter.record(DiagnosticSeverity.WARNING, "SceneryGen", "Scenery batch error", err)
+        } finally {
+          if (gen == initGeneration) activeBgBuilders.decrementAndGet()
+        }
+      }
+    }
+
+    // 2. Vehicles
+    val scn = scene
+    val loader = assetLoader
+    val activeCarIds = currentVehicles.map { it.id }.toSet()
+    if (scn != null && loader != null) {
+      vehicleVisuals.keys.filter { it !in activeCarIds }.toList().forEach { id ->
+        vehicleVisuals.remove(id)?.let { destroyVehicleVisual(scn, loader, it) }
+        pendingVehicleSigs.remove(id)
+      }
+    }
+    currentVehicles.forEach { car ->
+      val effPath = if (skipHeavyGlbs) "" else car.localGlbPath.orEmpty()
+      val sig = "${car.bodyClass}|${car.colorHex}|${car.roughness}|${car.clearcoat}|${car.isDetailed}|$effPath|$skipHeavyGlbs"
+      if (vehicleVisuals[car.id]?.signature == sig || pendingVehicleSigs[car.id] == sig) return@forEach
+      pendingVehicleSigs[car.id] = sig
+      queuedJobCount++
+      activeBgBuilders.incrementAndGet()
+
+      bgScope.launch {
+        try {
+          val customBuf = if (effPath.isNotBlank()) {
+            withContext(Dispatchers.IO) { loadAssetOrFile(effPath) }
+          } else null
+          val mainBuf = customBuf ?: ShowroomAssetFactory.buildVehicleGlb(car)
+          val dmgBuf = ShowroomAssetFactory.buildDamageOverlayGlb(car.bodyClass)
+          val lightBuf = ShowroomAssetFactory.buildLightBeamOverlayGlb(car.bodyClass)
+          if (gen == initGeneration && !isDestroyed) {
+            uploadQueue.add(
+              PreparedJob.VehicleGlb(
+                generation = gen,
+                carId = car.id,
+                signature = sig,
+                bodyClass = car.bodyClass,
+                buffer = mainBuf,
+                isCustomGlb = customBuf != null,
+                damageBuf = dmgBuf,
+                lightBuf = lightBuf,
+              )
+            )
+          }
+        } catch (err: Throwable) {
+          AppErrorReporter.record(DiagnosticSeverity.WARNING, "VehicleGen", "Failed building ${car.make} ${car.model}", err)
+        } finally {
+          if (gen == initGeneration) activeBgBuilders.decrementAndGet()
+        }
+      }
+    }
+
+    // 3. Player character
+    val effPlayerPath = if (skipHeavyGlbs) "" else currentState.characterMintModelPath.orEmpty()
+    val pSig = if (effPlayerPath.isNotBlank()) "$effPlayerPath|$skipHeavyGlbs" else "default_player|$skipHeavyGlbs"
+    if (playerVisual?.signature != pSig && pendingPlayerSig != pSig) {
+      pendingPlayerSig = pSig
+      queuedJobCount++
+      activeBgBuilders.incrementAndGet()
+      bgScope.launch {
+        try {
+          val customBuf = if (effPlayerPath.isNotBlank()) {
+            withContext(Dispatchers.IO) { loadAssetOrFile(effPlayerPath) }
+          } else null
+          val mainBuf = customBuf ?: ShowroomAssetFactory.buildCharacterGlb(0xFF1F2A36L, 0xFF282B30L, 0xFFD9AE8CL)
+          if (gen == initGeneration && !isDestroyed) {
+            uploadQueue.add(PreparedJob.PlayerGlb(gen, pSig, mainBuf, customBuf != null))
+          }
+        } catch (err: Throwable) {
+          AppErrorReporter.record(DiagnosticSeverity.WARNING, "AvatarGen", "Failed building player avatar", err)
+        } finally {
+          if (gen == initGeneration) activeBgBuilders.decrementAndGet()
+        }
+      }
+    }
+
+    // 4. Buyer NPCs
+    val activeBuyers = currentBuyers.filter { it.active }
+    val activeBuyerIds = activeBuyers.map { it.id }.toSet()
+    if (scn != null && loader != null) {
+      buyerVisuals.keys.filter { it !in activeBuyerIds }.toList().forEach { id ->
+        buyerVisuals.remove(id)?.let { destroyAssetSafe(scn, loader, it.asset) }
+        pendingBuyerSigs.remove(id)
+      }
+    }
+    activeBuyers.forEach { b ->
+      val sig = "${b.fullName}|${b.jacketHex}|${b.pantsHex}|${b.skinHex}"
+      if (buyerVisuals[b.id]?.signature == sig || pendingBuyerSigs[b.id] == sig) return@forEach
+      pendingBuyerSigs[b.id] = sig
+      queuedJobCount++
+      activeBgBuilders.incrementAndGet()
+      bgScope.launch {
+        try {
+          val buf = ShowroomAssetFactory.buildCharacterGlb(b.jacketHex, b.pantsHex, b.skinHex)
+          if (gen == initGeneration && !isDestroyed) {
+            uploadQueue.add(PreparedJob.BuyerGlb(gen, b.id, sig, buf))
+          }
+        } catch (err: Throwable) {
+          AppErrorReporter.record(DiagnosticSeverity.WARNING, "BuyerGen", "Failed building buyer ${b.fullName}", err)
+        } finally {
+          if (gen == initGeneration) activeBgBuilders.decrementAndGet()
+        }
+      }
+    }
+  }
+
+  private fun drainPreparedUploads() {
+    val eng = engine ?: return
     val scn = scene ?: return
     val loader = assetLoader ?: return
-    val texSize = if (isSafeEmulatorMode) 128 else preset.textureSize.coerceIn(128, 256)
-    if (worldAsset != null && texSize == lastWorldTexSize) return
-    lastWorldTexSize = texSize
+    val deadlineNs = System.nanoTime() + UPLOAD_BUDGET_NANOS
+    var processed = 0
+    var lastPhase = "Loading 3D scene"
 
-    worldAsset?.let { if (it.entities.isNotEmpty()) scn.removeEntities(it.entities); loader.destroyAsset(it) }
-    puddlesAsset?.let { if (it.entities.isNotEmpty()) scn.removeEntities(it.entities); loader.destroyAsset(it) }
-    cloudsAsset?.let { if (it.entities.isNotEmpty()) scn.removeEntities(it.entities); loader.destroyAsset(it) }
-    rainAsset?.let { if (it.entities.isNotEmpty()) scn.removeEntities(it.entities); loader.destroyAsset(it) }
+    while (processed < MAX_UPLOADS_PER_FRAME) {
+      val job = uploadQueue.poll() ?: break
+      if (job.generation != initGeneration) continue
+      lastPhase = job.label
+      when (job) {
+        is PreparedJob.WorldGlb -> {
+          lastWorldTexSize = job.texSize
+          worldAsset?.let { destroyAssetSafe(scn, loader, it) }
+          puddlesAsset?.let { destroyAssetSafe(scn, loader, it) }
+          cloudsAsset?.let { destroyAssetSafe(scn, loader, it) }
+          rainAsset?.let { destroyAssetSafe(scn, loader, it) }
 
-    worldAsset = loadGlbBuffer(ShowroomAssetFactory.buildWorldGlb(texSize))
-    worldAsset?.let { if (it.entities.isNotEmpty()) scn.addEntities(it.entities) }
+          worldAsset = loadGlbBuffer(job.worldBuf)?.also { addEntitiesSafe(scn, it.entities) }
+          puddlesAsset = loadGlbBuffer(job.puddlesBuf)?.also { addEntitiesSafe(scn, it.entities) }
+          cloudsAsset = loadGlbBuffer(job.cloudsBuf)?.also { addEntitiesSafe(scn, it.entities) }
+          rainAsset = loadGlbBuffer(job.rainBuf)?.also { addEntitiesSafe(scn, it.entities) }
+        }
 
-    puddlesAsset = loadGlbBuffer(ShowroomAssetFactory.buildPuddlesGlb())
-    puddlesAsset?.let { if (it.entities.isNotEmpty()) scn.addEntities(it.entities) }
+        is PreparedJob.SceneryPlacement -> {
+          if (job.clearExisting) {
+            sceneryItems.forEach { destroyAssetSafe(scn, loader, it.asset) }
+            sceneryItems.clear()
+          }
+          val asset = loadGlbBuffer(job.buffer)
+          if (asset != null) {
+            val s = if (job.isHero) computeAutoScaleMax(asset, job.targetExtent) * job.scale else job.scale
+            val yOff = if (job.isHero) computeGroundOffset(asset, s) else 0f
+            setEntityTransform(eng, asset.root, job.x, job.yBase + yOff, job.z, 0f, job.yaw, 0f, s)
+            addEntitiesSafe(scn, asset.entities)
+            sceneryItems += SceneryItem(asset, job.x, job.yBase + yOff, job.z, job.yaw, s, job.swayFactor, job.phase)
+          }
+        }
 
-    cloudsAsset = loadGlbBuffer(ShowroomAssetFactory.buildCloudStrataGlb())
-    cloudsAsset?.let { if (it.entities.isNotEmpty()) scn.addEntities(it.entities) }
+        is PreparedJob.VehicleGlb -> {
+          if (pendingVehicleSigs[job.carId] == job.signature) {
+            pendingVehicleSigs.remove(job.carId)
+          }
+          vehicleVisuals.remove(job.carId)?.let { destroyVehicleVisual(scn, loader, it) }
+          val asset = loadGlbBuffer(job.buffer)
+          if (asset != null) {
+            val scale = if (job.isCustomGlb) computeVehicleScale(asset, job.bodyClass) else 1f
+            val yOff = if (job.isCustomGlb) computeGroundOffset(asset, scale) else 0f
+            val cX = if (job.isCustomGlb && asset.boundingBox.center[0].isFinite()) -asset.boundingBox.center[0] * scale else 0f
+            val cZ = if (job.isCustomGlb && asset.boundingBox.center[2].isFinite()) -asset.boundingBox.center[2] * scale else 0f
+            val wheels = if (!job.isCustomGlb) captureWheelRests(eng, asset) else emptyMap()
+            addEntitiesSafe(scn, asset.entities)
 
-    rainAsset = loadGlbBuffer(ShowroomAssetFactory.buildRainStreaksGlb(preset.maxRainDrops))
-    rainAsset?.let { if (it.entities.isNotEmpty()) scn.addEntities(it.entities) }
+            val dmgAsset = loadGlbBuffer(job.damageBuf)?.also { addEntitiesSafe(scn, it.entities) }
+            val lightAsset = loadGlbBuffer(job.lightBuf)?.also { addEntitiesSafe(scn, it.entities) }
+            vehicleVisuals[job.carId] = VehicleVisual(
+              asset, job.signature, job.isCustomGlb, wheels, scale, yOff, cX, cZ, dmgAsset, lightAsset
+            )
+          }
+        }
+
+        is PreparedJob.PlayerGlb -> {
+          if (pendingPlayerSig == job.signature) pendingPlayerSig = null
+          playerVisual?.let { destroyAssetSafe(scn, loader, it.asset) }
+          val asset = loadGlbBuffer(job.buffer)
+          if (asset != null) {
+            val scale = if (job.isCustomGlb) computeAutoScaleMax(asset, 1.80f) else 1f
+            val yOff = if (job.isCustomGlb) computeGroundOffset(asset, scale) else 0f
+            val rest = if (!job.isCustomGlb) captureJointRests(eng, asset) else emptyMap()
+            addEntitiesSafe(scn, asset.entities)
+            playerVisual = CharacterVisual(asset, job.signature, job.isCustomGlb, rest, scale, yOff)
+          }
+        }
+
+        is PreparedJob.BuyerGlb -> {
+          if (pendingBuyerSigs[job.buyerId] == job.signature) {
+            pendingBuyerSigs.remove(job.buyerId)
+          }
+          buyerVisuals.remove(job.buyerId)?.let { destroyAssetSafe(scn, loader, it.asset) }
+          val asset = loadGlbBuffer(job.buffer)
+          if (asset != null) {
+            val rest = captureJointRests(eng, asset)
+            addEntitiesSafe(scn, asset.entities)
+            buyerVisuals[job.buyerId] = CharacterVisual(asset, job.signature, false, rest, 1f, 0f)
+          }
+        }
+      }
+
+      uploadedJobCount++
+      processed++
+      if (System.nanoTime() >= deadlineNs) break
+    }
+
+    if (!hasEmittedReady) {
+      val stillPending = uploadQueue.isNotEmpty() || activeBgBuilders.get() > 0 || worldAsset == null
+      if (stillPending) {
+        emitStatus(RenderStatus.Loading(lastPhase, uploadedJobCount.coerceAtMost(maxOf(1, queuedJobCount)), maxOf(1, queuedJobCount)))
+      } else {
+        hasEmittedReady = true
+        emitStatus(RenderStatus.Ready)
+      }
+    }
   }
 
   private fun updateIndirectLight(
@@ -367,7 +868,6 @@ class FilamentShowroomView(
       val baseR = 0.68f + goldenFactor * 0.14f
       val baseG = 0.72f - goldenFactor * 0.04f
       val baseB = 0.80f - goldenFactor * 0.16f
-      // Overcast mutes blue/warm contrast into neutral cloud-diffused coastal skylight
       skyR = baseR * (1f - overcast * 0.32f) + overcast * 0.22f
       skyG = baseG * (1f - overcast * 0.26f) + overcast * 0.22f
       skyB = baseB * (1f - overcast * 0.20f) + overcast * 0.22f
@@ -375,7 +875,6 @@ class FilamentShowroomView(
     }
     val sh = floatArrayOf(
       skyR * 0.82f, skyG * 0.82f, skyB * 0.84f,
-      // +Y cerulean sky, -Y warm sandstone/asphalt bounce
       skyR * 0.22f, skyG * 0.28f, skyB * 0.40f,
       0.16f, 0.14f, 0.10f,
       -0.12f * (1f - overcast), -0.05f * (1f - overcast), 0.04f,
@@ -389,13 +888,9 @@ class FilamentShowroomView(
     val nextIbl = IndirectLight.Builder().irradiance(3, sh).intensity(intensity).build(eng)
     scn.indirectLight = nextIbl
     indirectLight = nextIbl
-    oldIbl?.let { eng.destroyIndirectLight(it) }
+    oldIbl?.let { runCatching { eng.destroyIndirectLight(it) } }
   }
 
-  /**
-   * Restrained, authentic filmic ACES color grading calibrated to natural Los Angeles coastal photography.
-   * Zero oversaturated synthwave tints or unnatural glow.
-   */
   private fun applyTimeOfDayColorGrading(
     eng: Engine,
     vw: View,
@@ -440,7 +935,7 @@ class FilamentShowroomView(
         wbTemp = -0.03f; wbTint = 0.0f
         shadows = floatArrayOf(0.97f, 0.99f, 1.02f, 0.0f)
         midtones = floatArrayOf(1.00f, 1.00f, 1.00f, 0.0f)
-        highlights = floatArrayOf(1.02f, 1.01f, 1.00f, 0.0f)
+        highlights = floatArrayOf(1.02f, 1.01f, 1.0f, 0.0f)
       }
       isDusk -> {
         baseExp = 0.04f; contrast = 1.09f; sat = 1.04f; vibrance = 1.05f
@@ -449,14 +944,14 @@ class FilamentShowroomView(
         midtones = floatArrayOf(1.02f, 1.00f, 0.98f, 0.0f)
         highlights = floatArrayOf(1.10f, 1.00f, 0.94f, 0.0f)
       }
-      isGolden -> { // Signature natural Los Angeles golden afternoon
+      isGolden -> {
         baseExp = 0.12f; contrast = 1.07f; sat = 1.05f; vibrance = 1.06f
         wbTemp = 0.09f; wbTint = 0.01f
         shadows = floatArrayOf(0.94f, 0.97f, 1.04f, 0.0f)
         midtones = floatArrayOf(1.02f, 1.00f, 0.98f, 0.0f)
         highlights = floatArrayOf(1.10f, 1.04f, 0.95f, 0.0f)
       }
-      else -> { // Crisp natural Southern California midday
+      else -> {
         baseExp = 0.08f; contrast = 1.05f; sat = 1.02f; vibrance = 1.03f
         wbTemp = 0.01f; wbTint = 0.0f
         shadows = floatArrayOf(0.95f, 0.98f, 1.04f, 0.0f)
@@ -470,19 +965,14 @@ class FilamentShowroomView(
       .toneMapper(ToneMapper.ACES())
       .exposure(baseExp + exposureOffset)
       .whiteBalance(wbTemp, wbTint)
-      .shadowsMidtonesHighlights(
-        shadows,
-        midtones,
-        highlights,
-        floatArrayOf(0.0f, 0.28f, 0.60f, 1.0f),
-      )
+      .shadowsMidtonesHighlights(shadows, midtones, highlights, floatArrayOf(0.0f, 0.28f, 0.60f, 1.0f))
       .contrast(contrast)
       .saturation(sat)
       .vibrance(vibrance)
       .build(eng)
     vw.colorGrading = cg
     colorGrading = cg
-    oldCg?.let { eng.destroyColorGrading(it) }
+    oldCg?.let { runCatching { eng.destroyColorGrading(it) } }
   }
 
   fun updateSceneData(
@@ -505,8 +995,53 @@ class FilamentShowroomView(
     pendingSync = true
   }
 
+  fun retryEngine(useSafeMode: Boolean) {
+    if (isDestroyed) return
+    stopLoop()
+    initGeneration++
+    bgScope.cancel()
+    bgScope = newBgScope()
+    uploadQueue.clear()
+    pendingVehicleSigs.clear()
+    pendingBuyerSigs.clear()
+    pendingPlayerSig = null
+    queuedWorldTexSize = -1
+    queuedScenerySignature = ""
+    queuedJobCount = 0
+    uploadedJobCount = 0
+    activeBgBuilders.set(0)
+    hasEmittedReady = false
+    hasMarkedHealthy = false
+    consecutiveFrameErrors = 0
+    engineFailed = false
+    lastPresetId = ""
+    lastWorldTexSize = -1
+    lastLightingKey = ""
+    lastGradedKey = ""
+    lastDofEnabled = null
+    lastProjFov = -1.0
+    lastProjAspect = -1.0
+    pendingSync = true
+    pendingWorldRebuild = false
+
+    safeMode = useSafeMode
+    allowFullAssetsOnEmulator = !useSafeMode
+    AppErrorReporter.setSafeMode(useSafeMode)
+    AppErrorReporter.record(
+      DiagnosticSeverity.INFO,
+      "Renderer",
+      "Restarting 3D engine (safeMode=$useSafeMode)",
+    )
+
+    tearDownEngineResources()
+    emitStatus(RenderStatus.Initializing)
+    if (surfaceReady) {
+      scheduleDeferredInit()
+    }
+  }
+
   fun startLoop() {
-    if (isRendering || isDestroyed || !surfaceReady || engine == null) return
+    if (isRendering || isDestroyed || engineFailed || !surfaceReady || engine == null) return
     isRendering = true
     lastFrameNanos = 0L
     Choreographer.getInstance().postFrameCallback(this)
@@ -519,17 +1054,22 @@ class FilamentShowroomView(
 
   override fun surfaceCreated(holder: SurfaceHolder) {
     if (isDestroyed) return
-    val eng = engine ?: return
-    runCatching {
-      swapChain?.let { eng.destroySwapChain(it) }
-      swapChain = eng.createSwapChain(holder.surface)
-      surfaceReady = true
-      startLoop()
+    surfaceReady = true
+    val eng = engine
+    if (eng != null) {
+      runCatching {
+        attachSwapChainAndViewport(holder)
+        startLoop()
+      }.onFailure { err -> handleFatalRenderError("Failed to attach display surface", err) }
+    } else if (!engineFailed) {
+      scheduleDeferredInit()
     }
   }
 
   override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
     if (isDestroyed || width <= 0 || height <= 0) return
+    lastViewportW = width
+    lastViewportH = height
     filamentView?.viewport = Viewport(0, 0, width, height)
     val aspect = width.toDouble() / height.toDouble()
     lastProjFov = camFov
@@ -541,38 +1081,47 @@ class FilamentShowroomView(
     surfaceReady = false
     stopLoop()
     val eng = engine ?: return
-    swapChain?.let {
-      runCatching { eng.destroySwapChain(it) }
+    swapChain?.let { old ->
+      runCatching { eng.destroySwapChain(old) }
+        .onFailure { AppErrorReporter.record(DiagnosticSeverity.WARNING, "Renderer", "SwapChain destroy warning", it) }
       swapChain = null
     }
   }
 
   override fun doFrame(frameTimeNanos: Long) {
-    if (!isRendering || isDestroyed) return
-    Choreographer.getInstance().postFrameCallback(this)
-    if (!surfaceReady) return
+    if (!isRendering || isDestroyed || engineFailed) return
+    if (!surfaceReady) {
+      Choreographer.getInstance().postFrameCallback(this)
+      return
+    }
 
-    runCatching {
+    var shouldReschedule = true
+    try {
       val dt = if (lastFrameNanos == 0L) 1f / 60f else ((frameTimeNanos - lastFrameNanos) * 1e-9f).coerceIn(0.001f, 0.05f)
       lastFrameNanos = frameTimeNanos
 
+      val eng = engine ?: return
+      val vw = filamentView ?: return
+      val scn = scene ?: return
+      val r = renderer ?: return
+      val sc = swapChain ?: return
+
       val resolved = GraphicsQualityManager.resolvePreset(context, currentState.graphicsPreset)
-      val eng = engine
-      val vw = filamentView
-      val scn = scene
-      if (resolved.id != lastPresetId && eng != null && vw != null && scn != null) {
+      if (resolved.id != lastPresetId) {
         applyGraphicsPreset(eng, vw, scn, resolved, rebuildSun = true)
         pendingWorldRebuild = true
         pendingSync = true
       }
       if (pendingWorldRebuild) {
         pendingWorldRebuild = false
-        rebuildWorldAndWeatherAssets(activePreset)
+        queueWorldAndWeatherBuild(activePreset)
       }
       if (pendingSync) {
         pendingSync = false
-        syncDynamicAssets()
+        queueDynamicAssets()
       }
+
+      drainPreparedUploads()
 
       val prevImpact = physics.lastImpactSpeed
       physics.step(
@@ -603,156 +1152,33 @@ class FilamentShowroomView(
       updateCharacterTransforms()
       updateCamera(dt)
 
-      val r = renderer ?: return
-      val sc = swapChain ?: return
-      if (r.beginFrame(sc, frameTimeNanos) && vw != null) {
-        r.render(vw)
-        r.endFrame()
-      }
-    }
-  }
-
-  private fun syncDynamicAssets() {
-    val eng = engine ?: return
-    val scn = scene ?: return
-    val loader = assetLoader ?: return
-
-    // 1. Scenery with wind-sway anchors + preset-scaled hero Mint GLB cap
-    val scenSig = "${currentState.treeMintModelPath}|${currentState.plantMintModelPath}|${activePreset.maxHeroSceneryGlbs}"
-    if (scenSig != lastScenerySignature) {
-      lastScenerySignature = scenSig
-      sceneryItems.forEach {
-        scn.removeEntities(it.asset.entities)
-        loader.destroyAsset(it.asset)
-      }
-      sceneryItems.clear()
-
-      val heroPalmBuf = loadFileOrFallback(currentState.treeMintModelPath) { ShowroomAssetFactory.buildPalmTreeGlb() }
-      val stdPalmBuf = ShowroomAssetFactory.buildPalmTreeGlb()
-      val hasCustomPalm = !currentState.treeMintModelPath.isNullOrBlank()
-      WorldLayout.palmPositions.forEachIndexed { idx, (px, pz, scale) ->
-        val useHero = hasCustomPalm && idx < activePreset.maxHeroSceneryGlbs
-        val buf = if (useHero) heroPalmBuf.duplicate() else stdPalmBuf.duplicate()
-        val asset = loadGlbBuffer(buf) ?: return@forEachIndexed
-        val s = if (useHero) computeAutoScaleMax(asset, 7.8f) * scale else scale
-        val yOff = if (useHero) computeGroundOffset(asset, s) else 0f
-        setEntityTransform(eng, asset.root, px, yOff, pz, 0f, idx * 1.17f, 0f, s)
-        scn.addEntities(asset.entities)
-        sceneryItems += SceneryItem(asset, px, yOff, pz, idx * 1.17f, s, swayFactor = 0.032f, phase = idx * 0.91f)
-      }
-
-      val cypressBuf = ShowroomAssetFactory.buildCypressTreeGlb()
-      WorldLayout.cypressPositions.forEachIndexed { idx, (cx, cz, scale) ->
-        val asset = loadGlbBuffer(cypressBuf.duplicate()) ?: return@forEachIndexed
-        setEntityTransform(eng, asset.root, cx, 0f, cz, 0f, idx * 0.85f, 0f, scale)
-        scn.addEntities(asset.entities)
-        sceneryItems += SceneryItem(asset, cx, 0f, cz, idx * 0.85f, scale, swayFactor = 0.018f, phase = idx * 1.37f)
-      }
-
-      val heroPlanterBuf = loadFileOrFallback(currentState.plantMintModelPath) { ShowroomAssetFactory.buildPlanterGlb() }
-      val stdPlanterBuf = ShowroomAssetFactory.buildPlanterGlb()
-      val hasCustomPlanter = !currentState.plantMintModelPath.isNullOrBlank()
-      WorldLayout.planterPositions.forEachIndexed { idx, (lx, lz) ->
-        val useHero = hasCustomPlanter && idx < activePreset.maxHeroSceneryGlbs
-        val buf = if (useHero) heroPlanterBuf.duplicate() else stdPlanterBuf.duplicate()
-        val asset = loadGlbBuffer(buf) ?: return@forEachIndexed
-        val deckY = WorldLayout.groundHeightAt(lx, lz)
-        val s = if (useHero) computeAutoScaleMax(asset, 1.50f) else 1f
-        val yOff = if (useHero) computeGroundOffset(asset, s) else 0f
-        setEntityTransform(eng, asset.root, lx, deckY + yOff, lz, 0f, idx * 0.7f, 0f, s)
-        scn.addEntities(asset.entities)
-        sceneryItems += SceneryItem(asset, lx, deckY + yOff, lz, idx * 0.7f, s, swayFactor = 0f, phase = 0f)
-      }
-    }
-
-    // 2. Vehicles + attached dynamic damage & light-beam overlays
-    val activeCarIds = currentVehicles.map { it.id }.toSet()
-    vehicleVisuals.keys.filter { it !in activeCarIds }.forEach { id ->
-      vehicleVisuals.remove(id)?.let { v ->
-        scn.removeEntities(v.asset.entities); loader.destroyAsset(v.asset)
-        v.damageAsset?.let { scn.removeEntities(it.entities); loader.destroyAsset(it) }
-        v.lightAsset?.let { scn.removeEntities(it.entities); loader.destroyAsset(it) }
-      }
-    }
-    currentVehicles.forEach { car ->
-      val sig = "${car.bodyClass}|${car.colorHex}|${car.roughness}|${car.clearcoat}|${car.isDetailed}|${car.localGlbPath}"
-      val existing = vehicleVisuals[car.id]
-      if (existing == null || existing.signature != sig) {
-        existing?.let { v ->
-          scn.removeEntities(v.asset.entities); loader.destroyAsset(v.asset)
-          v.damageAsset?.let { scn.removeEntities(it.entities); loader.destroyAsset(it) }
-          v.lightAsset?.let { scn.removeEntities(it.entities); loader.destroyAsset(it) }
-        }
-        val customBuf = car.localGlbPath?.let { loadAssetOrFile(it) }
-        val customLoadedAsset = if (customBuf != null) loadGlbBuffer(customBuf) else null
-        val loadedCustom = customLoadedAsset != null
-        val asset = customLoadedAsset ?: loadGlbBuffer(ShowroomAssetFactory.buildVehicleGlb(car))
-
-        if (asset != null) {
-          val scale = if (loadedCustom) computeVehicleScale(asset, car.bodyClass) else 1f
-          val yOff = if (loadedCustom) computeGroundOffset(asset, scale) else 0f
-          val cX = if (loadedCustom && asset.boundingBox.center[0].isFinite()) -asset.boundingBox.center[0] * scale else 0f
-          val cZ = if (loadedCustom && asset.boundingBox.center[2].isFinite()) -asset.boundingBox.center[2] * scale else 0f
-          val wheels = mutableMapOf<String, FloatArray>()
-          if (!loadedCustom) {
-            listOf("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr").forEach { name ->
-              val e = asset.getFirstEntityByName(name)
-              if (e != 0) {
-                val ti = eng.transformManager.getInstance(e)
-                if (ti != 0) {
-                  val rest = FloatArray(16)
-                  eng.transformManager.getTransform(ti, rest)
-                  wheels[name] = rest
-                }
-              }
-            }
+      val surf = holder.surface
+      if (width > 0 && height > 0 && surf != null && surf.isValid) {
+        if (r.beginFrame(sc, frameTimeNanos)) {
+          r.render(vw)
+          r.endFrame()
+          consecutiveFrameErrors = 0
+          if (!hasMarkedHealthy) {
+            hasMarkedHealthy = true
+            AppErrorReporter.markLaunchHealthy()
           }
-          scn.addEntities(asset.entities)
-
-          val dmgAsset = loadGlbBuffer(ShowroomAssetFactory.buildDamageOverlayGlb(car.bodyClass))
-          dmgAsset?.let { scn.addEntities(it.entities) }
-
-          val lightAsset = loadGlbBuffer(ShowroomAssetFactory.buildLightBeamOverlayGlb(car.bodyClass))
-          lightAsset?.let { scn.addEntities(it.entities) }
-
-          vehicleVisuals[car.id] = VehicleVisual(
-            asset, sig, loadedCustom, wheels, scale, yOff, cX, cZ, dmgAsset, lightAsset
-          )
         }
       }
-    }
-
-    // 3. Player character
-    val pSig = currentState.characterMintModelPath ?: "default_player"
-    if (playerVisual == null || playerVisual?.signature != pSig) {
-      playerVisual?.let { scn.removeEntities(it.asset.entities); loader.destroyAsset(it.asset) }
-      val customBuf = currentState.characterMintModelPath?.let { loadAssetOrFile(it) }
-      val useCustom = customBuf != null
-      val buf = customBuf ?: ShowroomAssetFactory.buildCharacterGlb(0xFF1F2A36L, 0xFF282B30L, 0xFFD9AE8CL)
-      loadGlbBuffer(buf)?.let { asset ->
-        val scale = if (useCustom) computeAutoScaleMax(asset, 1.80f) else 1f
-        val yOff = if (useCustom) computeGroundOffset(asset, scale) else 0f
-        val rest = if (!useCustom) captureJointRests(eng, asset) else emptyMap()
-        scn.addEntities(asset.entities)
-        playerVisual = CharacterVisual(asset, pSig, useCustom, rest, scale, yOff)
+    } catch (err: Throwable) {
+      consecutiveFrameErrors++
+      AppErrorReporter.record(
+        DiagnosticSeverity.ERROR,
+        "RenderLoop",
+        "Render frame error ($consecutiveFrameErrors/$MAX_CONSECUTIVE_FRAME_ERRORS)",
+        err,
+      )
+      if (consecutiveFrameErrors >= MAX_CONSECUTIVE_FRAME_ERRORS) {
+        shouldReschedule = false
+        handleFatalRenderError("3D renderer stopped after repeated errors", err)
       }
-    }
-
-    // 4. Buyer NPCs
-    val activeBuyerIds = currentBuyers.filter { it.active }.map { it.id }.toSet()
-    buyerVisuals.keys.filter { it !in activeBuyerIds }.forEach { id ->
-      buyerVisuals.remove(id)?.let { scn.removeEntities(it.asset.entities); loader.destroyAsset(it.asset) }
-    }
-    currentBuyers.filter { it.active }.forEach { b ->
-      val sig = "${b.fullName}|${b.jacketHex}|${b.pantsHex}|${b.skinHex}"
-      if (!buyerVisuals.containsKey(b.id) || buyerVisuals[b.id]?.signature != sig) {
-        buyerVisuals[b.id]?.let { scn.removeEntities(it.asset.entities); loader.destroyAsset(it.asset) }
-        val buf = ShowroomAssetFactory.buildCharacterGlb(b.jacketHex, b.pantsHex, b.skinHex)
-        loadGlbBuffer(buf)?.let { asset ->
-          val rest = captureJointRests(eng, asset)
-          scn.addEntities(asset.entities)
-          buyerVisuals[b.id] = CharacterVisual(asset, sig, false, rest, 1f, 0f)
-        }
+    } finally {
+      if (shouldReschedule && isRendering && !isDestroyed && !engineFailed) {
+        Choreographer.getInstance().postFrameCallback(this)
       }
     }
   }
@@ -767,9 +1193,8 @@ class FilamentShowroomView(
     val wetness = physics.wetness
     val rain = physics.rainIntensity
 
-    // Animate rain streak pool falling smoothly around active camera
     rainAsset?.let { r ->
-      if (rain > 0.04f) {
+      if (!safeMode && rain > 0.04f) {
         rainFallY = (rainFallY - dt * (18f + rain * 8f)) % 14f
         if (rainFallY < 0f) rainFallY += 14f
         val sway = physics.windStrength * 0.14f
@@ -779,14 +1204,11 @@ class FilamentShowroomView(
       }
     }
 
-    // Show/hide puddle overlays smoothly based on road wetness
     puddlesAsset?.let { p ->
-      val py = if (wetness > 0.25f) 0f else -4f
-      val ps = if (wetness > 0.25f) 1f else 0.001f
-      setEntityTransform(eng, p.root, 0f, py, 0f, 0f, 0f, 0f, ps)
+      val show = !safeMode && wetness > 0.25f
+      setEntityTransform(eng, p.root, 0f, if (show) 0f else -4f, 0f, 0f, 0f, 0f, if (show) 1f else 0.001f)
     }
 
-    // Drift cloud strata slowly overhead according to coastal wind speed
     cloudsAsset?.let { c ->
       val showClouds = weather != WeatherCondition.CLEAR
       val cy = if (showClouds) (if (weather == WeatherCondition.STORM) -14f else 0f) else 90f
@@ -794,14 +1216,13 @@ class FilamentShowroomView(
       setEntityTransform(eng, c.root, cx, cy, 0f, 0f, 0f, 0f, if (showClouds) 1f else 0.001f)
     }
 
-    // Smooth auto-exposure adaptation (lifts slightly under shaded showroom canopy)
     val inShowroom = camPosX in WorldLayout.SHOWROOM_MIN_X..WorldLayout.SHOWROOM_MAX_X &&
       camPosZ in WorldLayout.SHOWROOM_MIN_Z..WorldLayout.SHOWROOM_MAX_Z
     val targetEv = if (inShowroom) 0.14f else 0f
     smoothExposureOffset += (targetEv - smoothExposureOffset) * (dt * 2.2f).coerceAtMost(1f)
 
-    // Subtle DoF for title/inspect/negotiate close-ups on Cinematic preset (only reconfigure on change)
-    val wantDof = activePreset.dofEnabled && !isSafeEmulatorMode &&
+    val lowSpec = safeMode || isSafeEmulatorMode
+    val wantDof = activePreset.dofEnabled && !lowSpec &&
       (gameMode == GameMode.INSPECT || gameMode == GameMode.NEGOTIATE || gameMode == GameMode.TITLE)
     if (wantDof != lastDofEnabled) {
       lastDofEnabled = wantDof
@@ -812,7 +1233,7 @@ class FilamentShowroomView(
       }
     }
 
-    val hi = currentState.highQualityShadows
+    val hi = !safeMode && currentState.highQualityShadows
     val key = "${(h * 10).toInt()}|${weather.name}|$hi|${(flash * 5).toInt()}"
     if (key == lastLightingKey) return
     lastLightingKey = key
@@ -866,7 +1287,6 @@ class FilamentShowroomView(
 
     updateIndirectLight(eng, scn, goldenFactor, overcast, isNight, flash)
 
-    // Natural skybox fallback color for horizon blending
     val sbColor = when {
       isNight -> floatArrayOf(0.05f + flash * 0.55f, 0.08f + flash * 0.62f, 0.16f + flash * 0.72f)
       weather == WeatherCondition.STORM -> floatArrayOf(0.18f + flash * 0.65f, 0.22f + flash * 0.68f, 0.27f + flash * 0.72f)
@@ -879,50 +1299,51 @@ class FilamentShowroomView(
     val nextSky = Skybox.Builder().color(sbColor[0], sbColor[1], sbColor[2], 1.0f).build(eng)
     scn.skybox = nextSky
     skybox = nextSky
-    oldSky?.let { eng.destroySkybox(it) }
+    oldSky?.let { runCatching { eng.destroySkybox(it) } }
 
-    // Atmospheric fog tuned for LA marine layer, coastal haze, rain mist, or thunderstorm depth
-    val fogDist = when (weather) {
-      WeatherCondition.FOG -> 14f
-      WeatherCondition.STORM -> 20f
-      WeatherCondition.RAIN -> 24f
-      WeatherCondition.OVERCAST -> 36f
-      WeatherCondition.CLEAR -> 48f
-    }
-    val fogDens = when (weather) {
-      WeatherCondition.FOG -> 0.0155f
-      WeatherCondition.STORM -> 0.0105f
-      WeatherCondition.RAIN -> 0.0085f
-      WeatherCondition.OVERCAST -> 0.0048f
-      WeatherCondition.CLEAR -> 0.0032f
-    }
-    vw.fogOptions = View.FogOptions().apply {
-      enabled = true
-      distance = fogDist
-      density = fogDens
-      height = 1.6f
-      heightFalloff = 0.12f
-      maximumOpacity = when (weather) {
-        WeatherCondition.FOG -> 0.78f
-        WeatherCondition.STORM -> 0.68f
-        else -> 0.50f
+    if (!safeMode) {
+      val fogDist = when (weather) {
+        WeatherCondition.FOG -> 14f
+        WeatherCondition.STORM -> 20f
+        WeatherCondition.RAIN -> 24f
+        WeatherCondition.OVERCAST -> 36f
+        WeatherCondition.CLEAR -> 48f
       }
-      color = sbColor
-    }
+      val fogDens = when (weather) {
+        WeatherCondition.FOG -> 0.0155f
+        WeatherCondition.STORM -> 0.0105f
+        WeatherCondition.RAIN -> 0.0085f
+        WeatherCondition.OVERCAST -> 0.0048f
+        WeatherCondition.CLEAR -> 0.0032f
+      }
+      vw.fogOptions = View.FogOptions().apply {
+        enabled = true
+        distance = fogDist
+        density = fogDens
+        height = 1.6f
+        heightFalloff = 0.12f
+        maximumOpacity = when (weather) {
+          WeatherCondition.FOG -> 0.78f
+          WeatherCondition.STORM -> 0.68f
+          else -> 0.50f
+        }
+        color = sbColor
+      }
 
-    // Restrained filmic bloom (only bright specular sun glints, headlights & lightning flash)
-    vw.bloomOptions = View.BloomOptions().apply {
-      enabled = true
-      strength = if (flash > 0.15f) 0.28f else if (isNight) 0.14f else 0.09f
-      threshold = true
-      highlight = if (isNight) 1.08f else 1.25f
-      quality = activePreset.bloomQuality
-    }
+      vw.bloomOptions = View.BloomOptions().apply {
+        enabled = !isSafeEmulatorMode
+        strength = if (flash > 0.15f) 0.28f else if (isNight) 0.14f else 0.09f
+        threshold = true
+        highlight = if (isNight) 1.08f else 1.25f
+        quality = activePreset.bloomQuality
+      }
 
-    val gradedKey = "${(h * 2).toInt()}|${weather.name}|${(smoothExposureOffset * 10).toInt()}"
-    if (gradedKey != lastGradedKey) {
-      lastGradedKey = gradedKey
-      applyTimeOfDayColorGrading(eng, vw, h, weather, smoothExposureOffset)
+      val evStep = if (lowSpec) 0 else (smoothExposureOffset * 4f).toInt()
+      val gradedKey = "${(h * 2).toInt()}|${weather.name}|$evStep"
+      if (gradedKey != lastGradedKey) {
+        lastGradedKey = gradedKey
+        applyTimeOfDayColorGrading(eng, vw, h, weather, if (lowSpec) 0f else smoothExposureOffset)
+      }
     }
   }
 
@@ -948,7 +1369,6 @@ class FilamentShowroomView(
 
     for ((id, visual) in vehicleVisuals) {
       val phys = physics.vehicles[id] ?: continue
-      // Slight body tilt when front/side panels are heavily damaged for believable impact sag
       val dmgTiltRoll = (phys.damageRight - phys.damageLeft) * 0.022f
       val dmgTiltPitch = (phys.damageFront - phys.damageRear) * 0.018f
 
@@ -966,16 +1386,19 @@ class FilamentShowroomView(
       val ti = eng.transformManager.getInstance(visual.asset.root)
       if (ti != 0) eng.transformManager.setTransform(ti, tmpMatA)
 
-      // Wheel spin, steer & independent 4-wheel suspension bounce
       if (!visual.isCustomGlb) {
         val spinDeg = Math.toDegrees(phys.wheelSpinAngle.toDouble()).toFloat()
         val steerDeg = Math.toDegrees(phys.steerAngle.toDouble()).toFloat()
-        val wheelIndexMap = mapOf("wheel_fl" to 0, "wheel_fr" to 1, "wheel_rl" to 2, "wheel_rr" to 3)
         for ((name, rest) in visual.wheelRest) {
           val e = visual.asset.getFirstEntityByName(name)
           val wi = eng.transformManager.getInstance(e)
           if (wi == 0) continue
-          val wIdx = wheelIndexMap[name] ?: 0
+          val wIdx = when (name) {
+            "wheel_fl" -> 0
+            "wheel_fr" -> 1
+            "wheel_rl" -> 2
+            else -> 3
+          }
           val suspY = phys.wheelSuspComp[wIdx] * 0.72f
           Matrix.setIdentityM(tmpMatB, 0)
           Matrix.translateM(tmpMatB, 0, 0f, suspY, 0f)
@@ -988,48 +1411,35 @@ class FilamentShowroomView(
         }
       }
 
-      // Sync visual damage overlay zones (cracked windshield + scuffed front/rear bumpers)
       visual.damageAsset?.let { da ->
         setEntityTransform(eng, da.root, phys.x, phys.y + phys.suspOffset, phys.z, dmgTiltPitch, phys.yaw, dmgTiltRoll, 1f)
-        fun toggleNode(name: String, show: Boolean) {
-          val e = da.getFirstEntityByName(name)
-          if (e == 0) return
-          val nt = eng.transformManager.getInstance(e)
-          if (nt == 0) return
-          Matrix.setIdentityM(tmpMatB, 0)
-          if (!show) {
-            Matrix.translateM(tmpMatB, 0, 0f, -15f, 0f)
-            Matrix.scaleM(tmpMatB, 0, 0.001f, 0.001f, 0.001f)
-          }
-          eng.transformManager.setTransform(nt, tmpMatB)
-        }
-        toggleNode("damage_glass", phys.damageGlass > 0.08f)
-        toggleNode("damage_front", phys.damageFront > 0.08f)
-        toggleNode("damage_rear", phys.damageRear > 0.08f)
+        toggleAssetNode(eng, da, "damage_glass", phys.damageGlass > 0.08f)
+        toggleAssetNode(eng, da, "damage_front", phys.damageFront > 0.08f)
+        toggleAssetNode(eng, da, "damage_rear", phys.damageRear > 0.08f)
       }
 
-      // Sync functional headlight beams, brake bars & blinking turn/hazard indicators
       visual.lightAsset?.let { la ->
         val isActiveCar = physics.activeVehicleId == id
         setEntityTransform(eng, la.root, phys.x, phys.y + phys.suspOffset, phys.z, phys.bodyPitch, phys.yaw, phys.bodyRoll, 1f)
-        fun toggleLight(name: String, show: Boolean) {
-          val e = la.getFirstEntityByName(name)
-          if (e == 0) return
-          val nt = eng.transformManager.getInstance(e)
-          if (nt == 0) return
-          Matrix.setIdentityM(tmpMatB, 0)
-          if (!show) {
-            Matrix.translateM(tmpMatB, 0, 0f, -15f, 0f)
-            Matrix.scaleM(tmpMatB, 0, 0.001f, 0.001f, 0.001f)
-          }
-          eng.transformManager.setTransform(nt, tmpMatB)
-        }
-        toggleLight("head_beams", isActiveCar && phys.headlightsOn && autoNightLights)
-        toggleLight("brake_bar", phys.brakeLightsOn)
-        toggleLight("signal_left", blinkOn && (phys.hazardLights || phys.turnSignal < 0))
-        toggleLight("signal_right", blinkOn && (phys.hazardLights || phys.turnSignal > 0))
+        toggleAssetNode(eng, la, "head_beams", isActiveCar && phys.headlightsOn && autoNightLights)
+        toggleAssetNode(eng, la, "brake_bar", phys.brakeLightsOn)
+        toggleAssetNode(eng, la, "signal_left", blinkOn && (phys.hazardLights || phys.turnSignal < 0))
+        toggleAssetNode(eng, la, "signal_right", blinkOn && (phys.hazardLights || phys.turnSignal > 0))
       }
     }
+  }
+
+  private fun toggleAssetNode(eng: Engine, asset: FilamentAsset, name: String, show: Boolean) {
+    val e = asset.getFirstEntityByName(name)
+    if (e == 0) return
+    val nt = eng.transformManager.getInstance(e)
+    if (nt == 0) return
+    Matrix.setIdentityM(tmpMatB, 0)
+    if (!show) {
+      Matrix.translateM(tmpMatB, 0, 0f, -15f, 0f)
+      Matrix.scaleM(tmpMatB, 0, 0.001f, 0.001f, 0.001f)
+    }
+    eng.transformManager.setTransform(nt, tmpMatB)
   }
 
   private fun updateCharacterTransforms() {
@@ -1100,9 +1510,7 @@ class FilamentShowroomView(
         desiredPosX = sin(t) * 18.8f
         desiredPosY = 4.2f + sin(t * 0.6f) * 0.75f
         desiredPosZ = 14.0f + cos(t) * 8.2f
-        desiredTgtX = 0f
-        desiredTgtY = 1.60f
-        desiredTgtZ = -1.6f
+        desiredTgtX = 0f; desiredTgtY = 1.60f; desiredTgtZ = -1.6f
         desiredFov = 48.0
       }
       GameMode.DRIVING -> {
@@ -1123,9 +1531,7 @@ class FilamentShowroomView(
               desiredPosX = v.x + sin(physics.cameraYaw) * dist
               desiredPosY = v.y + 1.55f + sin(physics.cameraPitch) * 1.4f
               desiredPosZ = v.z + cos(physics.cameraYaw) * dist
-              desiredTgtX = v.x
-              desiredTgtY = v.y + 0.95f
-              desiredTgtZ = v.z
+              desiredTgtX = v.x; desiredTgtY = v.y + 0.95f; desiredTgtZ = v.z
               desiredFov = 56.0 + (v.speedMs * 0.50).coerceAtMost(14.0)
             }
             DrivingCameraMode.CHASE -> {
@@ -1133,9 +1539,7 @@ class FilamentShowroomView(
               desiredPosX = v.x + sin(physics.cameraYaw) * dist
               desiredPosY = v.y + 2.2f + sin(physics.cameraPitch) * 3.0f
               desiredPosZ = v.z + cos(physics.cameraYaw) * dist
-              desiredTgtX = v.x
-              desiredTgtY = v.y + 1.15f
-              desiredTgtZ = v.z
+              desiredTgtX = v.x; desiredTgtY = v.y + 1.15f; desiredTgtZ = v.z
               desiredFov = 54.0 + (v.speedMs * 0.42).coerceAtMost(13.0)
             }
           }
@@ -1151,9 +1555,7 @@ class FilamentShowroomView(
           desiredPosX = v.x + sin(a) * 5.6f
           desiredPosY = v.y + 1.85f
           desiredPosZ = v.z + cos(a) * 5.6f
-          desiredTgtX = v.x
-          desiredTgtY = v.y + 0.85f
-          desiredTgtZ = v.z
+          desiredTgtX = v.x; desiredTgtY = v.y + 0.85f; desiredTgtZ = v.z
           desiredFov = 45.0
         } else {
           desiredPosX = camPosX; desiredPosY = camPosY; desiredPosZ = camPosZ
@@ -1165,17 +1567,13 @@ class FilamentShowroomView(
         if (buyer != null) {
           val midX = (p.x + buyer.spawnX) * 0.5f
           val midZ = (p.z + buyer.spawnZ) * 0.5f
-          val dx = buyer.spawnX - p.x
-          val dz = buyer.spawnZ - p.z
-          val perpX = -dz
-          val perpZ = dx
+          val perpX = -(buyer.spawnZ - p.z)
+          val perpZ = buyer.spawnX - p.x
           val len = kotlin.math.hypot(perpX, perpZ).coerceAtLeast(0.1f)
           desiredPosX = midX + (perpX / len) * 3.8f
           desiredPosY = WorldLayout.groundHeightAt(midX, midZ) + 1.68f
           desiredPosZ = midZ + (perpZ / len) * 3.8f
-          desiredTgtX = midX
-          desiredTgtY = WorldLayout.groundHeightAt(midX, midZ) + 1.30f
-          desiredTgtZ = midZ
+          desiredTgtX = midX; desiredTgtY = WorldLayout.groundHeightAt(midX, midZ) + 1.30f; desiredTgtZ = midZ
           desiredFov = 44.0
         } else {
           desiredPosX = camPosX; desiredPosY = camPosY; desiredPosZ = camPosZ
@@ -1183,12 +1581,8 @@ class FilamentShowroomView(
         }
       }
       GameMode.DESK -> {
-        desiredPosX = 5.6f
-        desiredPosY = 2.8f
-        desiredPosZ = -1.2f
-        desiredTgtX = 0f
-        desiredTgtY = 1.2f
-        desiredTgtZ = -5.5f
+        desiredPosX = 5.6f; desiredPosY = 2.8f; desiredPosZ = -1.2f
+        desiredTgtX = 0f; desiredTgtY = 1.2f; desiredTgtZ = -5.5f
         desiredFov = 47.0
       }
       GameMode.ROAMING -> {
@@ -1196,9 +1590,7 @@ class FilamentShowroomView(
         desiredPosX = p.x + sin(physics.cameraYaw) * cos(physics.cameraPitch) * dist
         desiredPosY = (p.y + 1.65f + sin(physics.cameraPitch) * dist * 0.72f).coerceAtLeast(0.75f)
         desiredPosZ = p.z + cos(physics.cameraYaw) * cos(physics.cameraPitch) * dist
-        desiredTgtX = p.x
-        desiredTgtY = p.y + 1.35f
-        desiredTgtZ = p.z
+        desiredTgtX = p.x; desiredTgtY = p.y + 1.35f; desiredTgtZ = p.z
         desiredFov = 54.0
       }
     }
@@ -1231,32 +1623,61 @@ class FilamentShowroomView(
     )
   }
 
+  private fun addEntitiesSafe(scn: Scene, entities: IntArray) {
+    if (entities.isNotEmpty()) scn.addEntities(entities)
+  }
+
+  private fun destroyAssetSafe(scn: Scene, loader: AssetLoader, asset: FilamentAsset) {
+    runCatching { if (asset.entities.isNotEmpty()) scn.removeEntities(asset.entities) }
+    runCatching { loader.destroyAsset(asset) }
+  }
+
+  private fun destroyVehicleVisual(scn: Scene, loader: AssetLoader, v: VehicleVisual) {
+    destroyAssetSafe(scn, loader, v.asset)
+    v.damageAsset?.let { destroyAssetSafe(scn, loader, it) }
+    v.lightAsset?.let { destroyAssetSafe(scn, loader, it) }
+  }
+
   private fun loadGlbBuffer(buffer: ByteBuffer): FilamentAsset? {
     val loader = assetLoader ?: return null
     val rLoader = resourceLoader ?: return null
-    return runCatching {
-      val asset = loader.createAsset(buffer) ?: return null
+    var asset: FilamentAsset? = null
+    return try {
+      buffer.order(ByteOrder.LITTLE_ENDIAN)
+      buffer.rewind()
+      asset = loader.createAsset(buffer) ?: return null
       rLoader.loadResources(asset)
       asset.releaseSourceData()
       asset
-    }.getOrNull()
+    } catch (err: Throwable) {
+      asset?.let { runCatching { loader.destroyAsset(it) } }
+      AppErrorReporter.record(DiagnosticSeverity.WARNING, "GlbLoader", "Failed to load GLB buffer", err)
+      null
+    }
   }
 
-  private fun loadAssetBuffer(path: String): ByteBuffer? {
-    return runCatching {
-      val rel = path.removePrefix(BundledMintCatalog.ASSET_PREFIX)
-      val bytes = context.assets.open(rel).use { it.readBytes() }
-      if (!BundledMintCatalog.isGlbSafeForFilament(bytes)) return@runCatching null
-      ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.LITTLE_ENDIAN).apply {
-        put(bytes)
-        flip()
-      }
-    }.getOrNull()
+  private fun duplicateLittleEndian(src: ByteBuffer): ByteBuffer {
+    val copy = src.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+    copy.rewind()
+    return copy
   }
 
   private fun loadAssetOrFile(path: String): ByteBuffer? {
     if (path.startsWith(BundledMintCatalog.ASSET_PREFIX)) {
-      return loadAssetBuffer(path)
+      return runCatching {
+        val rel = path.removePrefix(BundledMintCatalog.ASSET_PREFIX)
+        val bytes = context.assets.open(rel).use { it.readBytes() }
+        if (!BundledMintCatalog.isGlbSafeForFilament(bytes)) {
+          AppErrorReporter.record(DiagnosticSeverity.WARNING, "GlbLoader", "Skipped unsupported GLB asset: $rel")
+          return@runCatching null
+        }
+        ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.LITTLE_ENDIAN).apply {
+          put(bytes)
+          flip()
+        }
+      }.onFailure {
+        AppErrorReporter.record(DiagnosticSeverity.WARNING, "GlbLoader", "Failed to read asset $path", it)
+      }.getOrNull()
     }
     val file = File(path)
     if (!file.exists() || file.length() < 64L || file.length() > 16L * 1024L * 1024L) return null
@@ -1267,14 +1688,9 @@ class FilamentShowroomView(
         put(bytes)
         flip()
       }
+    }.onFailure {
+      AppErrorReporter.record(DiagnosticSeverity.WARNING, "GlbLoader", "Failed to read file $path", it)
     }.getOrNull()
-  }
-
-  private fun loadFileOrFallback(path: String?, fallback: () -> ByteBuffer): ByteBuffer {
-    if (!path.isNullOrBlank()) {
-      loadAssetOrFile(path)?.let { return it }
-    }
-    return fallback()
   }
 
   private fun computeAutoScaleMax(asset: FilamentAsset, targetExtent: Float): Float {
@@ -1300,6 +1716,22 @@ class FilamentShowroomView(
     val hy = if (asset.boundingBox.halfExtent[1].isFinite()) asset.boundingBox.halfExtent[1] else 0f
     val minY = (cy - hy) * scale
     return if (minY.isFinite()) -minY else 0f
+  }
+
+  private fun captureWheelRests(eng: Engine, asset: FilamentAsset): Map<String, FloatArray> {
+    val wheels = mutableMapOf<String, FloatArray>()
+    listOf("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr").forEach { name ->
+      val e = asset.getFirstEntityByName(name)
+      if (e != 0) {
+        val ti = eng.transformManager.getInstance(e)
+        if (ti != 0) {
+          val rest = FloatArray(16)
+          eng.transformManager.getTransform(ti, rest)
+          wheels[name] = rest
+        }
+      }
+    }
+    return wheels
   }
 
   private fun captureJointRests(eng: Engine, asset: FilamentAsset): Map<String, FloatArray> {
@@ -1329,6 +1761,7 @@ class FilamentShowroomView(
       tm.create(entity)
       ti = tm.getInstance(entity)
     }
+    if (ti == 0) return
     Matrix.setIdentityM(tmpMatA, 0)
     Matrix.translateM(tmpMatA, 0, x, y, z)
     if (ryRad != 0f) Matrix.rotateM(tmpMatA, 0, Math.toDegrees(ryRad.toDouble()).toFloat(), 0f, 1f, 0f)
@@ -1338,26 +1771,21 @@ class FilamentShowroomView(
     tm.setTransform(ti, tmpMatA)
   }
 
-  fun destroyEngine() {
-    if (isDestroyed) return
-    isDestroyed = true
-    stopLoop()
-    val eng = engine ?: return
+  private fun tearDownEngineResources() {
+    val eng = engine
     val scn = scene
     val loader = assetLoader
 
-    worldAsset?.let { scn?.removeEntities(it.entities); loader?.destroyAsset(it) }
-    puddlesAsset?.let { scn?.removeEntities(it.entities); loader?.destroyAsset(it) }
-    cloudsAsset?.let { scn?.removeEntities(it.entities); loader?.destroyAsset(it) }
-    rainAsset?.let { scn?.removeEntities(it.entities); loader?.destroyAsset(it) }
-    sceneryItems.forEach { scn?.removeEntities(it.asset.entities); loader?.destroyAsset(it.asset) }
-    vehicleVisuals.values.forEach { v ->
-      scn?.removeEntities(v.asset.entities); loader?.destroyAsset(v.asset)
-      v.damageAsset?.let { scn?.removeEntities(it.entities); loader?.destroyAsset(it) }
-      v.lightAsset?.let { scn?.removeEntities(it.entities); loader?.destroyAsset(it) }
+    if (scn != null && loader != null) {
+      worldAsset?.let { destroyAssetSafe(scn, loader, it) }
+      puddlesAsset?.let { destroyAssetSafe(scn, loader, it) }
+      cloudsAsset?.let { destroyAssetSafe(scn, loader, it) }
+      rainAsset?.let { destroyAssetSafe(scn, loader, it) }
+      sceneryItems.forEach { destroyAssetSafe(scn, loader, it.asset) }
+      vehicleVisuals.values.forEach { destroyVehicleVisual(scn, loader, it) }
+      buyerVisuals.values.forEach { destroyAssetSafe(scn, loader, it.asset) }
+      playerVisual?.let { destroyAssetSafe(scn, loader, it.asset) }
     }
-    buyerVisuals.values.forEach { scn?.removeEntities(it.asset.entities); loader?.destroyAsset(it.asset) }
-    playerVisual?.let { scn?.removeEntities(it.asset.entities); loader?.destroyAsset(it.asset) }
 
     worldAsset = null
     puddlesAsset = null
@@ -1368,49 +1796,75 @@ class FilamentShowroomView(
     buyerVisuals.clear()
     playerVisual = null
 
-    resourceLoader?.destroy()
-    assetLoader?.destroy()
-    materialProvider?.destroyMaterials()
-    materialProvider?.destroy()
+    resourceLoader?.let { runCatching { it.destroy() } }
+    assetLoader?.let { runCatching { it.destroy() } }
+    materialProvider?.let {
+      runCatching { it.destroyMaterials() }
+      runCatching { it.destroy() }
+    }
+    resourceLoader = null
+    assetLoader = null
+    materialProvider = null
 
-    if (sunEntity != 0) {
-      scn?.removeEntities(intArrayOf(sunEntity))
-      eng.destroyEntity(sunEntity)
-      EntityManager.get().destroy(sunEntity)
-      sunEntity = 0
-    }
-    showroomLightEntities.forEach { e ->
-      scn?.removeEntities(intArrayOf(e))
-      eng.destroyEntity(e)
-      EntityManager.get().destroy(e)
-    }
-    showroomLightEntities.clear()
-    streetLightEntities.forEach { e ->
-      scn?.removeEntities(intArrayOf(e))
-      eng.destroyEntity(e)
-      EntityManager.get().destroy(e)
-    }
-    streetLightEntities.clear()
+    if (eng != null) {
+      if (sunEntity != 0) {
+        runCatching { scn?.removeEntities(intArrayOf(sunEntity)) }
+        runCatching { eng.destroyEntity(sunEntity) }
+        runCatching { EntityManager.get().destroy(sunEntity) }
+        sunEntity = 0
+      }
+      showroomLightEntities.forEach { e ->
+        runCatching { scn?.removeEntities(intArrayOf(e)) }
+        runCatching { eng.destroyEntity(e) }
+        runCatching { EntityManager.get().destroy(e) }
+      }
+      showroomLightEntities.clear()
+      streetLightEntities.forEach { e ->
+        runCatching { scn?.removeEntities(intArrayOf(e)) }
+        runCatching { eng.destroyEntity(e) }
+        runCatching { EntityManager.get().destroy(e) }
+      }
+      streetLightEntities.clear()
 
-    colorGrading?.let { eng.destroyColorGrading(it) }
-    skybox?.let { eng.destroySkybox(it) }
-    indirectLight?.let { eng.destroyIndirectLight(it) }
-    swapChain?.let { eng.destroySwapChain(it) }
-    renderer?.let { eng.destroyRenderer(it) }
-    filamentView?.let { eng.destroyView(it) }
-    scn?.let { eng.destroyScene(it) }
-    camera?.let {
-      val ce = it.entity
-      eng.destroyCameraComponent(ce)
-      EntityManager.get().destroy(ce)
+      colorGrading?.let { runCatching { eng.destroyColorGrading(it) } }
+      skybox?.let { runCatching { eng.destroySkybox(it) } }
+      indirectLight?.let { runCatching { eng.destroyIndirectLight(it) } }
+      swapChain?.let { runCatching { eng.destroySwapChain(it) } }
+      renderer?.let { runCatching { eng.destroyRenderer(it) } }
+      filamentView?.let { runCatching { eng.destroyView(it) } }
+      scn?.let { runCatching { eng.destroyScene(it) } }
+      camera?.let {
+        val ce = it.entity
+        runCatching { eng.destroyCameraComponent(ce) }
+        runCatching { EntityManager.get().destroy(ce) }
+      }
+      runCatching { eng.destroy() }
     }
-    eng.destroy()
 
-    engine = null
-    renderer = null
-    scene = null
-    filamentView = null
-    camera = null
+    colorGrading = null
+    skybox = null
+    indirectLight = null
     swapChain = null
+    renderer = null
+    filamentView = null
+    scene = null
+    camera = null
+    engine = null
+  }
+
+  fun destroyEngine() {
+    if (isDestroyed) return
+    isDestroyed = true
+    initGeneration++
+    stopLoop()
+    bgScope.cancel()
+    uploadQueue.clear()
+    tearDownEngineResources()
+  }
+
+  private companion object {
+    const val MAX_UPLOADS_PER_FRAME = 2
+    const val UPLOAD_BUDGET_NANOS = 12_000_000L
+    const val MAX_CONSECUTIVE_FRAME_ERRORS = 3
   }
 }

@@ -15,50 +15,62 @@ object BundledMintCatalog {
   @Volatile
   private var cachedItems: List<MintCatalogItem>? = null
 
+  private val loadLock = Any()
+
   fun loadAll(context: Context): List<MintCatalogItem> {
     cachedItems?.let { return it }
-    val parsed = runCatching {
-      context.assets.open("mint_catalog_200.json").bufferedReader().use { it.readText() }.let { raw ->
-        val arr = JSONArray(raw)
-        buildList(arr.length()) {
-          for (i in 0 until arr.length()) {
-            val obj = arr.optJSONObject(i) ?: continue
-            val id = obj.optString("id")
-            if (id.isEmpty()) continue
-            val bundled = obj.optString("bundledPath").takeIf { it.isNotBlank() }
-            val bytes = obj.optLong("glbBytes", 0L)
-            val tris = obj.optInt("triangles", 0)
-            val style = obj.optString("style", "realistic")
-            val dimsArr = obj.optJSONArray("dims")
-            val dimsText = if (dimsArr != null && dimsArr.length() >= 3) {
-              "${"%.1f".format(dimsArr.optDouble(0))}×${"%.1f".format(dimsArr.optDouble(1))}×${"%.1f".format(dimsArr.optDouble(2))}m"
-            } else ""
-            add(
-              MintCatalogItem(
-                id = id,
-                title = obj.optString("title", id),
-                category = obj.optString("category", "cars"),
-                glbUrl = "",
-                thumbnailUrl = null,
-                license = obj.optString("license", "CC0"),
-                format = if (bundled != null) "BUNDLED" else "GLB",
-                summary = listOfNotNull(
-                  style.replaceFirstChar { it.uppercase() },
-                  if (tris > 0) "${tris / 1000}K tris" else null,
-                  if (bytes > 0) "${bytes / 1024} KB" else null,
-                  dimsText.takeIf { it.isNotEmpty() },
-                ).joinToString(" • "),
-                bundledAssetPath = bundled?.let { "$ASSET_PREFIX$it" },
-                fileSizeBytes = bytes,
-                triangles = tris,
+    synchronized(loadLock) {
+      cachedItems?.let { return it }
+      val parsed = runCatching {
+        context.assets.open("mint_catalog_200.json").bufferedReader().use { it.readText() }.let { raw ->
+          val arr = JSONArray(raw)
+          buildList(arr.length()) {
+            for (i in 0 until arr.length()) {
+              val obj = arr.optJSONObject(i) ?: continue
+              val id = obj.optString("id")
+              if (id.isEmpty()) continue
+              val bundled = obj.optString("bundledPath").takeIf { it.isNotBlank() }
+              val bytes = obj.optLong("glbBytes", 0L)
+              val tris = obj.optInt("triangles", 0)
+              val style = obj.optString("style", "realistic")
+              val dimsArr = obj.optJSONArray("dims")
+              val dimsText = if (dimsArr != null && dimsArr.length() >= 3) {
+                "${"%.1f".format(dimsArr.optDouble(0))}×${"%.1f".format(dimsArr.optDouble(1))}×${"%.1f".format(dimsArr.optDouble(2))}m"
+              } else ""
+              add(
+                MintCatalogItem(
+                  id = id,
+                  title = obj.optString("title", id),
+                  category = obj.optString("category", "cars"),
+                  glbUrl = "",
+                  thumbnailUrl = null,
+                  license = obj.optString("license", "CC0"),
+                  format = if (bundled != null) "BUNDLED" else "GLB",
+                  summary = listOfNotNull(
+                    style.replaceFirstChar { it.uppercase() },
+                    if (tris > 0) "${tris / 1000}K tris" else null,
+                    if (bytes > 0) "${bytes / 1024} KB" else null,
+                    dimsText.takeIf { it.isNotEmpty() },
+                  ).joinToString(" • "),
+                  bundledAssetPath = bundled?.let { "$ASSET_PREFIX$it" },
+                  fileSizeBytes = bytes,
+                  triangles = tris,
+                )
               )
-            )
+            }
           }
         }
-      }
-    }.getOrDefault(emptyList())
-    cachedItems = parsed
-    return parsed
+      }.onFailure { err ->
+        com.example.diagnostics.AppErrorReporter.record(
+          com.example.diagnostics.DiagnosticSeverity.ERROR,
+          "Catalog",
+          "Failed to load bundled 3D catalog index",
+          err,
+        )
+      }.getOrDefault(emptyList())
+      cachedItems = parsed
+      return parsed
+    }
   }
 
   fun query(context: Context, category: MintCategory, rawQuery: String): List<MintCatalogItem> {

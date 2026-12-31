@@ -56,10 +56,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -68,16 +71,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.repository.GameRepository
+import com.example.diagnostics.AppErrorReporter
 import com.example.game.model.ContextPrompt
 import com.example.game.model.GameMode
 import com.example.render.FilamentShowroomView
+import com.example.render.RenderStatus
 import com.example.ui.GameViewModel
 import com.example.ui.components.CameraOrbitLayer
 import com.example.ui.components.CircularRadarMinimap
 import com.example.ui.components.DealerDeskDialog
+import com.example.ui.components.DiagnosticsBadgeButton
+import com.example.ui.components.DiagnosticsDialog
 import com.example.ui.components.HoldControlButton
 import com.example.ui.components.InspectCarSheet
 import com.example.ui.components.NegotiateOverlay
+import com.example.ui.components.RecoveryOverlayCard
+import com.example.ui.components.RenderStatusPill
 import com.example.ui.components.SpeedometerCluster
 import com.example.ui.components.SteerWheelSlider
 import com.example.ui.components.TitleOverlay
@@ -120,6 +129,7 @@ class MainActivity : ComponentActivity() {
   }
 
   override fun onPause() {
+    AppErrorReporter.markLaunchHealthy()
     vm.savePlayerPosition()
     showroomViewRef?.stopLoop()
     super.onPause()
@@ -140,6 +150,12 @@ private fun SolsticeGameRoot(
   val context = LocalContext.current
   val ui by vm.uiState.collectAsStateWithLifecycle()
   val telemetry by vm.telemetry.collectAsStateWithLifecycle()
+  val diagEntries by AppErrorReporter.entries.collectAsStateWithLifecycle()
+  val previousCrash by AppErrorReporter.previousCrash.collectAsStateWithLifecycle()
+  val safeModeEnabled by AppErrorReporter.safeModeEnabled.collectAsStateWithLifecycle()
+
+  var renderStatus by remember { mutableStateOf<RenderStatus>(RenderStatus.Initializing) }
+  var showDiagnostics by remember { mutableStateOf(false) }
 
   val filamentView = remember {
     FilamentShowroomView(
@@ -149,6 +165,7 @@ private fun SolsticeGameRoot(
       onCollisionImpact = vm::onCollisionImpact,
       onDamageEvent = vm::onDamageEvent,
       onThunder = vm::onThunder,
+      onRenderStatus = { status -> renderStatus = status },
     ).also(onViewCreated)
   }
 
@@ -186,21 +203,46 @@ private fun SolsticeGameRoot(
   }
 
   // Back button handling across secondary screens
-  BackHandler(enabled = ui.mode != GameMode.TITLE && ui.mode != GameMode.PRELOAD) {
-    when (ui.mode) {
-      GameMode.DRIVING -> vm.exitVehicle()
-      GameMode.INSPECT, GameMode.NEGOTIATE, GameMode.DESK -> vm.closeModalToRoaming()
-      GameMode.ROAMING -> vm.openTitle()
-      GameMode.TITLE, GameMode.PRELOAD -> Unit
+  BackHandler(enabled = showDiagnostics || (ui.mode != GameMode.TITLE && ui.mode != GameMode.PRELOAD)) {
+    if (showDiagnostics) {
+      showDiagnostics = false
+    } else {
+      when (ui.mode) {
+        GameMode.DRIVING -> vm.exitVehicle()
+        GameMode.INSPECT, GameMode.NEGOTIATE, GameMode.DESK -> vm.closeModalToRoaming()
+        GameMode.ROAMING -> vm.openTitle()
+        GameMode.TITLE, GameMode.PRELOAD -> Unit
+      }
     }
   }
 
-  Box(modifier = Modifier.fillMaxSize().background(ObsidianBase)) {
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(
+        Brush.verticalGradient(
+          colors = listOf(Color(0xFF1A2430), ObsidianBase, Color(0xFF0A0D11))
+        )
+      ),
+  ) {
     // 1. Live Google Filament PBR 3D World Surface
     AndroidView(
       factory = { filamentView },
       modifier = Modifier.fillMaxSize(),
     )
+
+    // Graceful showroom-toned backdrop while 3D initializes or after a fatal render error
+    if (renderStatus is RenderStatus.Initializing || renderStatus is RenderStatus.Error) {
+      Box(
+        modifier = Modifier
+          .fillMaxSize()
+          .background(
+            Brush.radialGradient(
+              colors = listOf(Color(0xFF283748), ObsidianBase)
+            )
+          ),
+      )
+    }
 
     // Brief atmospheric lightning flash overlay during thunderstorms
     if (telemetry.lightningFlash > 0.01f) {
@@ -552,6 +594,8 @@ private fun SolsticeGameRoot(
               onDrive = { vm.enterVehicle(car.id) },
               onResetBay = { vm.resetVehicleToBay(car) },
             )
+          } else {
+            LaunchedEffect(ui.inspectVehicleId, ui.vehicles) { vm.closeModalToRoaming() }
           }
         }
 
@@ -599,6 +643,8 @@ private fun SolsticeGameRoot(
                 }
               }
             }
+          } else {
+            LaunchedEffect(ui.negotiation, ui.buyers, ui.vehicles) { vm.closeModalToRoaming() }
           }
         }
 
@@ -642,6 +688,75 @@ private fun SolsticeGameRoot(
         }
       }
 
+      // Non-blocking 3D engine initialization & streaming progress pill
+      if (renderStatus is RenderStatus.Initializing || renderStatus is RenderStatus.Loading) {
+        RenderStatusPill(
+          status = renderStatus,
+          safeMode = safeModeEnabled,
+          modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        )
+      }
+
+      // Subtle Diagnostics / Safe Mode access pill on Title screen (or whenever warnings exist)
+      val hasDiagAlert = renderStatus is RenderStatus.Error || previousCrash != null || ui.dataError != null
+      if (ui.mode == GameMode.TITLE || ui.mode == GameMode.PRELOAD || safeModeEnabled || hasDiagAlert) {
+        DiagnosticsBadgeButton(
+          hasWarning = hasDiagAlert,
+          safeMode = safeModeEnabled,
+          onClick = { showDiagnostics = true },
+          modifier = Modifier
+            .align(if (ui.mode == GameMode.TITLE || ui.mode == GameMode.PRELOAD) Alignment.TopStart else Alignment.BottomCenter)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        )
+      }
+
+      // Actionable recovery overlay for 3D errors, previous crashes, or local storage failures
+      val renderErr = renderStatus as? RenderStatus.Error
+      if (renderErr != null) {
+        RecoveryOverlayCard(
+          title = "3D Engine Recovery",
+          message = "The 3D showroom paused due to a graphics error. Retry in Safe Mode for lightweight compatibility rendering, or inspect the diagnostics log.",
+          detail = renderErr.detail ?: renderErr.message,
+          isRenderError = true,
+          onRetryStandard = { filamentView.retryEngine(useSafeMode = false) },
+          onRetrySafeMode = { filamentView.retryEngine(useSafeMode = true) },
+          onOpenDiagnostics = { showDiagnostics = true },
+          modifier = Modifier.align(Alignment.Center).padding(20.dp),
+        )
+      } else if (ui.dataError != null) {
+        RecoveryOverlayCard(
+          title = "Storage Notice",
+          message = ui.dataError.orEmpty(),
+          detail = null,
+          isRenderError = false,
+          onRetryStandard = { vm.retryDatabaseInit() },
+          onRetrySafeMode = { filamentView.retryEngine(useSafeMode = true) },
+          onOpenDiagnostics = { showDiagnostics = true },
+          onDismiss = vm::dismissDataError,
+          modifier = Modifier.align(Alignment.TopCenter).padding(top = 68.dp, start = 20.dp, end = 20.dp),
+        )
+      } else if (previousCrash != null && (ui.mode == GameMode.TITLE || ui.mode == GameMode.PRELOAD)) {
+        RecoveryOverlayCard(
+          title = "Recovered From Last Launch",
+          message = "Safe Mode was enabled automatically so the showroom can load smoothly. You can switch back to Standard 3D anytime.",
+          detail = previousCrash,
+          isRenderError = false,
+          onRetryStandard = {
+            AppErrorReporter.dismissPreviousCrash()
+            filamentView.retryEngine(useSafeMode = false)
+          },
+          onRetrySafeMode = {
+            AppErrorReporter.dismissPreviousCrash()
+            filamentView.retryEngine(useSafeMode = true)
+          },
+          onOpenDiagnostics = { showDiagnostics = true },
+          onDismiss = AppErrorReporter::dismissPreviousCrash,
+          modifier = Modifier.align(Alignment.CenterEnd).padding(20.dp),
+        )
+      }
+
       // Transient notification pill
       AnimatedVisibility(
         visible = ui.toastMessage != null && ui.mode != GameMode.TITLE && ui.mode != GameMode.PRELOAD,
@@ -662,6 +777,25 @@ private fun SolsticeGameRoot(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
           )
         }
+      }
+
+      if (showDiagnostics) {
+        DiagnosticsDialog(
+          entries = diagEntries,
+          previousCrash = previousCrash,
+          safeModeEnabled = safeModeEnabled,
+          renderStatus = renderStatus,
+          dataError = ui.dataError,
+          onToggleSafeMode = { enabled ->
+            filamentView.retryEngine(useSafeMode = enabled)
+          },
+          onClearCrashNotice = AppErrorReporter::dismissPreviousCrash,
+          onRetryEngine = { safe ->
+            showDiagnostics = false
+            filamentView.retryEngine(useSafeMode = safe)
+          },
+          onClose = { showDiagnostics = false },
+        )
       }
     }
   }

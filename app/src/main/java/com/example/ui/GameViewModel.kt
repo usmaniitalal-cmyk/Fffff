@@ -14,6 +14,8 @@ import com.example.data.mint.MintApiClient
 import com.example.data.mint.MintCatalogItem
 import com.example.data.mint.MintCategory
 import com.example.data.repository.GameRepository
+import com.example.diagnostics.AppErrorReporter
+import com.example.diagnostics.DiagnosticSeverity
 import com.example.game.audio.SoundEngine
 import com.example.game.model.ContextPrompt
 import com.example.game.model.DamageEvent
@@ -25,10 +27,13 @@ import com.example.game.model.NegotiationOutcome
 import com.example.game.model.WeatherMode
 import com.example.game.physics.PhysicsEngine
 import com.example.render.GraphicsQualityManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -68,6 +73,7 @@ data class GameUiState(
   val negotiation: NegotiationUiState? = null,
   val desk: DeskUiState = DeskUiState(),
   val toastMessage: String? = null,
+  val dataError: String? = null,
 )
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
@@ -83,9 +89,29 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
   private val _negotiation = MutableStateFlow<NegotiationUiState?>(null)
   private val _desk = MutableStateFlow(DeskUiState())
   private val _toast = MutableStateFlow<String?>(null)
+  private val _dataError = MutableStateFlow<String?>(null)
 
   private val _telemetry = MutableStateFlow(HudTelemetry())
   val telemetry: StateFlow<HudTelemetry> = _telemetry.asStateFlow()
+
+  private val coroutineErrorHandler = CoroutineExceptionHandler { _, throwable ->
+    if (throwable is CancellationException) return@CoroutineExceptionHandler
+    AppErrorReporter.record(
+      DiagnosticSeverity.ERROR,
+      "ViewModel",
+      "Unhandled background task error: ${throwable.message ?: throwable::class.java.simpleName}",
+      throwable,
+    )
+    _dataError.value = throwable.message ?: "Unexpected storage error occurred."
+  }
+
+  private data class DbPartA(
+    val state: DealershipStateEntity,
+    val vehicles: List<VehicleEntity>,
+    val listings: List<WholesaleListingEntity>,
+    val buyers: List<BuyerNpcEntity>,
+    val transactions: List<TransactionEntity>,
+  )
 
   private data class DbBundle(
     val state: DealershipStateEntity,
@@ -96,6 +122,20 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     val cachedAssets: List<CachedMintAssetEntity>,
   )
 
+  private data class UiControls(
+    val mode: GameMode,
+    val drivingCamera: DrivingCameraMode,
+    val inspectVehicleId: Long?,
+    val negotiation: NegotiationUiState?,
+    val desk: DeskUiState,
+  )
+
+  private data class UiControlBundle(
+    val controls: UiControls,
+    val toast: String?,
+    val dataError: String?,
+  )
+
   private val dbBundle = combine(
     repository.stateFlow,
     repository.vehiclesFlow,
@@ -103,26 +143,42 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     repository.buyersFlow,
     repository.transactionsFlow,
   ) { state, cars, listings, buyers, txs ->
-    listOf(state, cars, listings, buyers, txs)
-  }.combine(repository.cachedAssetsFlow) { list, cached ->
-    @Suppress("UNCHECKED_CAST")
+    DbPartA(
+      state = state ?: DealershipStateEntity(),
+      vehicles = cars,
+      listings = listings,
+      buyers = buyers,
+      transactions = txs,
+    )
+  }.combine(repository.cachedAssetsFlow) { part, cached ->
     DbBundle(
-      state = (list[0] as? DealershipStateEntity) ?: DealershipStateEntity(),
-      vehicles = list[1] as List<VehicleEntity>,
-      listings = list[2] as List<WholesaleListingEntity>,
-      buyers = list[3] as List<BuyerNpcEntity>,
-      transactions = list[4] as List<TransactionEntity>,
+      state = part.state,
+      vehicles = part.vehicles,
+      listings = part.listings,
+      buyers = part.buyers,
+      transactions = part.transactions,
       cachedAssets = cached,
     )
+  }.catch { err ->
+    AppErrorReporter.record(
+      DiagnosticSeverity.ERROR,
+      "Database",
+      "Save stream error — continuing with defaults",
+      err,
+    )
+    _dataError.value = "Could not read local dealership save: ${err.message ?: "storage error"}"
+    emit(DbBundle(DealershipStateEntity(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()))
   }
 
   private val uiControls = combine(
     _mode, _drivingCamera, _inspectVehicleId, _negotiation, _desk
   ) { mode, cam, inspect, neg, desk ->
-    arrayOf(mode, cam, inspect, neg, desk)
-  }.combine(_toast) { arr, toast -> arr to toast }
+    UiControls(mode, cam, inspect, neg, desk)
+  }.combine(combine(_toast, _dataError) { toast, err -> toast to err }) { controls, (toast, err) ->
+    UiControlBundle(controls, toast, err)
+  }
 
-  val uiState: StateFlow<GameUiState> = combine(dbBundle, uiControls) { dbData, (arr, toast) ->
+  val uiState: StateFlow<GameUiState> = combine(dbBundle, uiControls) { dbData, uiCtrl ->
     GameUiState(
       state = dbData.state,
       vehicles = dbData.vehicles,
@@ -130,32 +186,72 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
       buyers = dbData.buyers,
       transactions = dbData.transactions,
       cachedAssets = dbData.cachedAssets,
-      mode = arr[0] as GameMode,
-      drivingCamera = arr[1] as DrivingCameraMode,
-      inspectVehicleId = arr[2] as Long?,
-      negotiation = arr[3] as NegotiationUiState?,
-      desk = arr[4] as DeskUiState,
-      toastMessage = toast,
+      mode = uiCtrl.controls.mode,
+      drivingCamera = uiCtrl.controls.drivingCamera,
+      inspectVehicleId = uiCtrl.controls.inspectVehicleId,
+      negotiation = uiCtrl.controls.negotiation,
+      desk = uiCtrl.controls.desk,
+      toastMessage = uiCtrl.toast,
+      dataError = uiCtrl.dataError,
     )
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GameUiState())
 
   private var initializedStartPos = false
 
   init {
-    sound.start()
-    viewModelScope.launch {
+    runCatching { sound.start() }
+      .onFailure { AppErrorReporter.record(DiagnosticSeverity.WARNING, "Audio", "Audio startup skipped", it) }
+    initializeData()
+  }
+
+  fun retryDatabaseInit() {
+    _dataError.value = null
+    initializeData()
+  }
+
+  fun dismissDataError() {
+    _dataError.value = null
+  }
+
+  private fun initializeData() {
+    launchSafe("InitSeed") {
       repository.ensureSeeded()
       searchMintCatalog(MintCategory.ALL, "")
-      repository.stateFlow.collect { s ->
-        if (s != null) {
-          sound.enabled = s.soundEnabled
-          physics.autoTimeOfDay = s.autoTimeOfDay
-          physics.weatherMode = WeatherMode.fromId(s.weatherMode)
-          if (!initializedStartPos) {
-            initializedStartPos = true
-            physics.setPlayerStart(s.playerX, s.playerZ, s.playerYaw)
-            physics.timeOfDayHours = s.timeOfDayHours
+      repository.stateFlow
+        .catch { err ->
+          AppErrorReporter.record(DiagnosticSeverity.ERROR, "Database", "State observation failed", err)
+          _dataError.value = "Save state error: ${err.message ?: "database unavailable"}"
+        }
+        .collect { s ->
+          if (s != null) {
+            sound.enabled = s.soundEnabled
+            physics.autoTimeOfDay = s.autoTimeOfDay
+            physics.weatherMode = WeatherMode.fromId(s.weatherMode)
+            if (!initializedStartPos) {
+              initializedStartPos = true
+              physics.setPlayerStart(s.playerX, s.playerZ, s.playerYaw)
+              physics.timeOfDayHours = s.timeOfDayHours
+            }
           }
+        }
+    }
+  }
+
+  private fun launchSafe(tag: String, notifyUser: Boolean = false, block: suspend () -> Unit) {
+    viewModelScope.launch(coroutineErrorHandler) {
+      try {
+        block()
+      } catch (ce: CancellationException) {
+        throw ce
+      } catch (t: Throwable) {
+        AppErrorReporter.record(
+          DiagnosticSeverity.ERROR,
+          tag,
+          t.message ?: "Operation failed (${t::class.java.simpleName})",
+          t,
+        )
+        if (notifyUser) {
+          showToast("Action failed: ${t.message ?: "please try again"}")
         }
       }
     }
@@ -176,7 +272,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
       next < 20.5f -> "Coastal Dusk"
       else -> "Clear Night"
     }
-    viewModelScope.launch {
+    launchSafe("TimeOfDay") {
       repository.updateState { it.copy(timeOfDayHours = next, autoTimeOfDay = false) }
     }
     showToast("Lighting: $label (${formatClock(next)})")
@@ -191,7 +287,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
   fun setWeatherMode(mode: WeatherMode) {
     physics.weatherMode = mode
-    viewModelScope.launch {
+    launchSafe("Weather") {
       repository.updateState { it.copy(weatherMode = mode.id) }
     }
     showToast("Weather: ${mode.label}")
@@ -199,7 +295,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
   fun setGraphicsPreset(presetId: String) {
     val highShadows = presetId != "LOW"
-    viewModelScope.launch {
+    launchSafe("GraphicsPreset") {
       repository.updateState { it.copy(graphicsPreset = presetId, highQualityShadows = highShadows) }
     }
     val label = if (presetId == "AUTO") "Auto ($autoDetectedPresetLabel)" else presetId.lowercase().replaceFirstChar { it.uppercase() }
@@ -225,7 +321,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
   fun onDamageEvent(ev: DamageEvent) {
     val v = physics.vehicles[ev.vehicleId] ?: return
-    viewModelScope.launch {
+    launchSafe("DamageSave") {
       repository.persistVehicleDamage(
         vehicleId = ev.vehicleId,
         front = v.damageFront,
@@ -238,13 +334,13 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun startContinue() {
-    viewModelScope.launch { repository.markStarted() }
+    launchSafe("MarkStarted") { repository.markStarted() }
     _mode.value = GameMode.ROAMING
     showToast("Walk the terrace, test drive any car, or negotiate with buyers.")
   }
 
   fun startNewShowroom() {
-    viewModelScope.launch {
+    launchSafe("ResetShowroom", notifyUser = true) {
       repository.resetNewShowroom(markStarted = true)
       physics.exitCurrentVehicle()
       physics.setPlayerStart(0f, 11.5f, 0f)
@@ -261,7 +357,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
   fun savePlayerPosition() {
     if (_mode.value == GameMode.DRIVING) return
     val p = physics.player
-    viewModelScope.launch {
+    launchSafe("SavePos") {
       repository.savePlayerTransform(p.x, p.z, p.yaw)
     }
   }
@@ -397,16 +493,22 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     val buyer = uiState.value.buyers.firstOrNull { it.id == neg.buyerId } ?: return
     val car = uiState.value.vehicles.firstOrNull { it.id == neg.vehicleId } ?: return
 
-    viewModelScope.launch {
+    launchSafe("CounterOffer", notifyUser = true) {
       when (val outcome = NegotiationEngine.evaluateOffer(buyer, car, neg.askPrice)) {
         is NegotiationOutcome.Accepted -> {
-          val profit = repository.closeSale(outcome.buyer, car, outcome.agreedPrice).getOrDefault(0L)
-          physics.triggerCelebrate()
-          sound.playSaleChime()
-          _negotiation.value = neg.copy(
-            buyerMessage = outcome.reply,
-            closedWon = true,
-            lastProfit = profit,
+          repository.closeSale(outcome.buyer, car, outcome.agreedPrice).fold(
+            onSuccess = { profit ->
+              physics.triggerCelebrate()
+              sound.playSaleChime()
+              _negotiation.value = neg.copy(
+                buyerMessage = outcome.reply,
+                closedWon = true,
+                lastProfit = profit,
+              )
+            },
+            onFailure = { err ->
+              showToast(err.message ?: "Could not record sale")
+            },
           )
         }
         is NegotiationOutcome.Counter -> {
@@ -425,14 +527,20 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     val neg = _negotiation.value ?: return
     val buyer = uiState.value.buyers.firstOrNull { it.id == neg.buyerId } ?: return
     val car = uiState.value.vehicles.firstOrNull { it.id == neg.vehicleId } ?: return
-    viewModelScope.launch {
-      val profit = repository.closeSale(buyer, car, buyer.currentOffer).getOrDefault(0L)
-      physics.triggerCelebrate()
-      sound.playSaleChime()
-      _negotiation.value = neg.copy(
-        buyerMessage = "Deal locked. Keys transferred to new owner!",
-        closedWon = true,
-        lastProfit = profit,
+    launchSafe("AcceptOffer", notifyUser = true) {
+      repository.closeSale(buyer, car, buyer.currentOffer).fold(
+        onSuccess = { profit ->
+          physics.triggerCelebrate()
+          sound.playSaleChime()
+          _negotiation.value = neg.copy(
+            buyerMessage = "Deal locked. Keys transferred to new owner!",
+            closedWon = true,
+            lastProfit = profit,
+          )
+        },
+        onFailure = { err ->
+          showToast(err.message ?: "Could not record sale")
+        },
       )
     }
   }
@@ -442,7 +550,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     val buyer = uiState.value.buyers.firstOrNull { it.id == neg.buyerId } ?: return
     val car = uiState.value.vehicles.firstOrNull { it.id == neg.vehicleId } ?: return
     val (updated, reply) = NegotiationEngine.applyPitch(buyer, car, pitchType)
-    viewModelScope.launch { repository.updateBuyer(updated) }
+    launchSafe("Pitch") { repository.updateBuyer(updated) }
     _negotiation.value = neg.copy(buyerMessage = reply)
   }
 
@@ -467,7 +575,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun buyWholesale(listing: WholesaleListingEntity) {
-    viewModelScope.launch {
+    launchSafe("BuyWholesale", notifyUser = true) {
       repository.buyWholesaleListing(listing).fold(
         onSuccess = {
           sound.playSaleChime()
@@ -479,10 +587,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun advanceDay() {
-    viewModelScope.launch {
+    launchSafe("AdvanceDay", notifyUser = true) {
       repository.advanceDay()
       sound.playDetailShimmer()
-      showToast("Day ${uiState.value.state.dayNumber + 1} — fresh exotic arrivals & buyers online.")
+      showToast("Day ${uiState.value.state.dayNumber} — fresh exotic arrivals & buyers online.")
     }
   }
 
@@ -504,7 +612,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     query: String = _desk.value.mintQuery,
   ) {
     _desk.update { it.copy(mintSearching = true, mintError = null) }
-    viewModelScope.launch {
+    launchSafe("CatalogSearch") {
       repository.searchMintModels(category, query).fold(
         onSuccess = { items ->
           _desk.update {
@@ -529,7 +637,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
   fun downloadAndApplyMint(item: MintCatalogItem) {
     _desk.update { it.copy(mintDownloadingId = item.id, mintError = null) }
-    viewModelScope.launch {
+    launchSafe("EquipMint", notifyUser = true) {
       repository.downloadAndCacheMintAsset(item).fold(
         onSuccess = { cached ->
           _desk.update { it.copy(mintDownloadingId = null) }
@@ -548,7 +656,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun applyCachedMintAsset(asset: CachedMintAssetEntity) {
-    viewModelScope.launch {
+    launchSafe("ApplyMint", notifyUser = true) {
       val cat = asset.category.lowercase()
       when {
         cat == "cars" || cat == "sci-fi" -> {
@@ -585,7 +693,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
   }
 
   fun resetMintOverrides() {
-    viewModelScope.launch {
+    launchSafe("ResetMint", notifyUser = true) {
       repository.updateState {
         it.copy(
           characterMintModelPath = null,
@@ -619,7 +727,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     if (weatherMode != null) {
       physics.weatherMode = WeatherMode.fromId(weatherMode)
     }
-    viewModelScope.launch {
+    launchSafe("UpdateSettings") {
       repository.updateState { s ->
         s.copy(
           soundEnabled = soundEnabled ?: s.soundEnabled,

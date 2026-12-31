@@ -154,23 +154,43 @@ object GraphicsQualityManager {
     val fp = Build.FINGERPRINT.lowercase()
     val model = Build.MODEL.lowercase()
     val product = Build.PRODUCT.lowercase()
+    val brand = Build.BRAND.lowercase()
+    val device = Build.DEVICE.lowercase()
+    val mfr = Build.MANUFACTURER.lowercase()
     return hw.contains("goldfish") ||
       hw.contains("ranchu") ||
       hw.contains("cutf") ||
+      hw.contains("cuttlefish") ||
+      hw.contains("vsoc") ||
+      hw.contains("vbox") ||
       fp.contains("generic") ||
       fp.contains("emulator") ||
+      fp.contains("cuttlefish") ||
+      fp.contains("aosp_cf_") ||
       model.contains("emulator") ||
       model.contains("sdk_gphone") ||
-      product.contains("sdk_")
+      model.contains("android sdk") ||
+      model.contains("cuttlefish") ||
+      product.contains("sdk_") ||
+      product.contains("aosp_cf_") ||
+      product.contains("emu64") ||
+      product.contains("vbox") ||
+      device.contains("emu") ||
+      device.contains("vsoc") ||
+      brand.startsWith("generic") ||
+      mfr.contains("genymotion") ||
+      mfr.contains("unknown")
   }
 
   fun detectDevicePreset(context: Context): GraphicsPreset {
-    if (isEmulator()) return GraphicsPreset.MEDIUM
-    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-    val memInfo = ActivityManager.MemoryInfo()
-    am?.getMemoryInfo(memInfo)
-    val totalRamGb = memInfo.totalMem / (1024.0 * 1024.0 * 1024.0)
-    val cores = Runtime.getRuntime().availableProcessors()
+    if (isEmulator()) return GraphicsPreset.LOW
+    val totalRamGb = runCatching {
+      val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+      val memInfo = ActivityManager.MemoryInfo()
+      am?.getMemoryInfo(memInfo)
+      memInfo.totalMem / (1024.0 * 1024.0 * 1024.0)
+    }.getOrDefault(4.0)
+    val cores = runCatching { Runtime.getRuntime().availableProcessors() }.getOrDefault(4)
 
     // Conservative auto-selection for rock-solid mobile launch stability
     return when {
@@ -188,6 +208,6 @@ object GraphicsQualityManager {
   }
 
   fun safeShadowMapSize(preset: GraphicsPreset, emulator: Boolean): Int {
-    return if (emulator) preset.shadowMapSize.coerceAtMost(1024) else preset.shadowMapSize.coerceAtMost(2048)
+    return if (emulator) preset.shadowMapSize.coerceAtMost(512) else preset.shadowMapSize.coerceAtMost(2048)
   }
 }

@@ -35,12 +35,23 @@ class SoundEngine {
     if (running) return
     running = true
     worker = thread(isDaemon = true, name = "SolsticeAudio") {
-      runCatching {
-        val minBuf = AudioTrack.getMinBufferSize(
+      var localTrack: AudioTrack? = null
+      try {
+        val rawMinBuf = AudioTrack.getMinBufferSize(
           sampleRate,
           AudioFormat.CHANNEL_OUT_MONO,
           AudioFormat.ENCODING_PCM_16BIT,
-        ).coerceAtLeast(1024)
+        )
+        if (rawMinBuf <= 0) {
+          com.example.diagnostics.AppErrorReporter.record(
+            com.example.diagnostics.DiagnosticSeverity.WARNING,
+            "Audio",
+            "Audio hardware unavailable (minBuf=$rawMinBuf) — running muted",
+          )
+          running = false
+          return@thread
+        }
+        val minBuf = rawMinBuf.coerceAtLeast(1024)
         val audio = AudioTrack.Builder()
           .setAudioAttributes(
             AudioAttributes.Builder()
@@ -58,6 +69,17 @@ class SoundEngine {
           .setBufferSizeInBytes(minBuf * 2)
           .setTransferMode(AudioTrack.MODE_STREAM)
           .build()
+        if (audio.state != AudioTrack.STATE_INITIALIZED) {
+          runCatching { audio.release() }
+          com.example.diagnostics.AppErrorReporter.record(
+            com.example.diagnostics.DiagnosticSeverity.WARNING,
+            "Audio",
+            "AudioTrack failed to initialize (state=${audio.state}) — running muted",
+          )
+          running = false
+          return@thread
+        }
+        localTrack = audio
         track = audio
         audio.play()
 
@@ -68,10 +90,12 @@ class SoundEngine {
         var thunderFilter = 0.0
         val rng = Random(7)
 
+        var consecutiveWriteErrors = 0
         while (running) {
           if (!enabled) {
             buffer.fill(0)
-            runCatching { audio.write(buffer, 0, buffer.size) }
+            val written = runCatching { audio.write(buffer, 0, buffer.size) }.getOrDefault(-1)
+            if (written == AudioTrack.ERROR_DEAD_OBJECT) break
             Thread.sleep(24)
             continue
           }
@@ -147,9 +171,43 @@ class SoundEngine {
             buffer[i] = (sample.coerceIn(-0.95, 0.95) * Short.MAX_VALUE).toInt().toShort()
           }
           if (running) {
-            runCatching { audio.write(buffer, 0, buffer.size) }
+            val written = runCatching { audio.write(buffer, 0, buffer.size) }.getOrDefault(-1)
+            if (written == AudioTrack.ERROR_DEAD_OBJECT) {
+              com.example.diagnostics.AppErrorReporter.record(
+                com.example.diagnostics.DiagnosticSeverity.WARNING,
+                "Audio",
+                "AudioTrack object lost — stopping audio loop",
+              )
+              break
+            }
+            if (written <= 0) {
+              consecutiveWriteErrors++
+              if (consecutiveWriteErrors >= 10) {
+                com.example.diagnostics.AppErrorReporter.record(
+                  com.example.diagnostics.DiagnosticSeverity.WARNING,
+                  "Audio",
+                  "Audio write failed repeatedly (code=$written) — muting",
+                )
+                break
+              }
+              Thread.sleep(40)
+            } else {
+              consecutiveWriteErrors = 0
+            }
           }
         }
+      } catch (t: Throwable) {
+        com.example.diagnostics.AppErrorReporter.record(
+          com.example.diagnostics.DiagnosticSeverity.WARNING,
+          "Audio",
+          "Procedural audio stopped cleanly after error",
+          t,
+        )
+      } finally {
+        runCatching { localTrack?.stop() }
+        runCatching { localTrack?.release() }
+        if (track === localTrack) track = null
+        running = false
       }
     }
   }

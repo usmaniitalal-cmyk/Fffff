@@ -116,7 +116,8 @@ fun TitleOverlay(
     Column(
       modifier = Modifier
         .align(Alignment.CenterStart)
-        .widthIn(max = 440.dp),
+        .widthIn(max = 440.dp)
+        .verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Row(
